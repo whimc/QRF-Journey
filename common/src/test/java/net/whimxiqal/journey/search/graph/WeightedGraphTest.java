@@ -75,6 +75,19 @@ class WeightedGraphTest extends JourneyTestHarness {
     Assertions.assertEquals(2, edgesIt.next().length);
   }
 
+  @Test
+  void aMoreExpensiveRouteCannotOverwriteACheaperPortalArrival() {
+    Graph graph = new Graph();
+    Node start = new Node(0);
+    Node via = new Node(0);
+    Node portal = new Node(8);
+    graph.addEdge(start, portal, new Edge(4));
+    graph.addEdge(start, via, new Edge(3));
+    graph.addEdge(via, portal, new Edge(2));
+    var result = graph.findMinimumPath(start, portal, e -> true);
+    Assertions.assertEquals(java.util.List.of(start, portal), result.getMajors());
+  }
+
   private class Graph extends WeightedGraph<Node, Edge> {
 
     @Override

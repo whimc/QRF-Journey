@@ -73,14 +73,16 @@ public final class NetherManager {
    * @return all nether tunnels
    */
   public Collection<NetherTunnel> makeTunnels() {
-    List<NetherTunnel> tunnels = portalConnections.entrySet().stream()
-        .map(entry -> new NetherTunnel(entry.getKey(), entry.getValue())).toList();
-    long unverified = tunnels.stream().filter(tunnel -> !tunnel.verify()).count();
-    if (unverified > 0) {
-      Journey.logger().debug("[Nether Manager] Using " + unverified
-          + " persisted portal tunnel(s) that could not be verified in-world");
+    if (portalConnections.isEmpty()) {
+      return List.of();
     }
-    return tunnels;
+    // A portal can be scripted, with no Nether blocks. Flood-filling every portal for a
+    // diagnostic count forced unrelated chunk reads on the main thread on every search.
+    Set<Integer> loaded = new HashSet<>();
+    Journey.get().proxy().platform().domainResourceKeys().values().forEach(keys -> loaded.addAll(keys.values()));
+    return portalConnections.entrySet().stream()
+        .filter(entry -> loaded.contains(entry.getKey().domain()) && loaded.contains(entry.getValue().domain()))
+        .map(entry -> new NetherTunnel(entry.getKey(), entry.getValue())).toList();
   }
 
   public void lookForPortal(Cell origin, Supplier<Cell> destination) {

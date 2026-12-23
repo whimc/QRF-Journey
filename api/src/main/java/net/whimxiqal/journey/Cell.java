@@ -51,9 +51,11 @@ public record Cell(int blockX, int blockY, int blockZ, int domain) {
    * @return the square of the cartesian distance
    */
   public double distanceToSquared(Cell other) {
-    return (blockX - other.blockX) * (blockX - other.blockX)
-        + (blockY - other.blockY) * (blockY - other.blockY)
-        + (blockZ - other.blockZ) * (blockZ - other.blockZ);
+    // Long-distance waypoints can exceed the range of a squared 32-bit displacement.
+    double dx = (double) blockX - other.blockX;
+    double dy = (double) blockY - other.blockY;
+    double dz = (double) blockZ - other.blockZ;
+    return dx * dx + dy * dy + dz * dz;
   }
 
   /**
