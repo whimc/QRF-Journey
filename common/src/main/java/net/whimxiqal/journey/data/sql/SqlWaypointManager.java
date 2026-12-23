@@ -196,8 +196,14 @@ public abstract class SqlWaypointManager extends SqlManager {
 
   @Nullable
   protected Cell getWaypoint(@Nullable UUID playerUuid, @NotNull String name) throws DataAccessException {
+    Waypoint waypoint = resolveWaypoint(playerUuid, name);
+    return waypoint == null ? null : waypoint.location();
+  }
+
+  @Nullable
+  protected Waypoint resolveWaypoint(@Nullable UUID playerUuid, @NotNull String name) throws DataAccessException {
     try (Connection connection = getConnectionController().establishConnection()) {
-      Cell waypoint = getWaypointByNameId(playerUuid, name.toLowerCase(Locale.ENGLISH), connection);
+      Waypoint waypoint = getWaypointByNameId(playerUuid, name.toLowerCase(Locale.ENGLISH), connection);
       if (waypoint != null) {
         return waypoint;
       }
@@ -235,7 +241,7 @@ public abstract class SqlWaypointManager extends SqlManager {
   }
 
   @Nullable
-  private Cell getWaypointByNameId(@Nullable UUID playerUuid,
+  private Waypoint getWaypointByNameId(@Nullable UUID playerUuid,
                                    @NotNull String nameId,
                                    @NotNull Connection connection) throws SQLException {
     PreparedStatement statement = connection.prepareStatement(String.format(
@@ -248,11 +254,13 @@ public abstract class SqlWaypointManager extends SqlManager {
     statement.setBytes(1, playerUuid == null ? null : UUIDUtil.uuidToBytes(playerUuid));
     statement.setString(2, nameId);
 
-    return readWaypointCell(statement.executeQuery());
+    try (ResultSet result = statement.executeQuery()) {
+      return result.next() ? readWaypoint(result) : null;
+    }
   }
 
   @Nullable
-  private Cell getWaypointByDisplayName(@Nullable UUID playerUuid,
+  private Waypoint getWaypointByDisplayName(@Nullable UUID playerUuid,
                                         @NotNull String displayName,
                                         @NotNull Connection connection) throws SQLException {
     PreparedStatement statement = connection.prepareStatement(String.format(
@@ -265,7 +273,9 @@ public abstract class SqlWaypointManager extends SqlManager {
     statement.setBytes(1, playerUuid == null ? null : UUIDUtil.uuidToBytes(playerUuid));
     statement.setString(2, displayName);
 
-    return readWaypointCell(statement.executeQuery());
+    try (ResultSet result = statement.executeQuery()) {
+      return result.next() ? readWaypoint(result) : null;
+    }
   }
 
   @Nullable
@@ -358,15 +368,10 @@ public abstract class SqlWaypointManager extends SqlManager {
     return null;
   }
 
-  @Nullable
-  private Cell readWaypointCell(ResultSet resultSet) throws SQLException {
-    if (resultSet.next()) {
-      return new Cell(resultSet.getInt("x"),
-          resultSet.getInt("y"),
-          resultSet.getInt("z"),
-          Journey.get().domainManager().domainIndex(UUIDUtil.bytesToUuid(resultSet.getBytes("domain_id"))));
-    }
-    return null;
+  private Waypoint readWaypoint(ResultSet result) throws SQLException {
+    int domain = Journey.get().domainManager().domainIndex(UUIDUtil.bytesToUuid(result.getBytes("domain_id")));
+    Cell cell = new Cell(result.getInt("x"), result.getInt("y"), result.getInt("z"), domain);
+    return new Waypoint(result.getString("name_id"), result.getString("name"), cell, result.getBoolean("publicity"));
   }
 
 
@@ -436,13 +441,7 @@ public abstract class SqlWaypointManager extends SqlManager {
     ResultSet resultSet = statement.executeQuery();
     List<Waypoint> waypoints = new LinkedList<>();
     while (resultSet.next()) {
-      waypoints.add(new Waypoint(resultSet.getString("name_id"),
-          resultSet.getString("name"),
-          new Cell(resultSet.getInt("x"),
-              resultSet.getInt("y"),
-              resultSet.getInt("z"),
-              Journey.get().domainManager().domainIndex(UUIDUtil.bytesToUuid(resultSet.getBytes("domain_id")))),
-          resultSet.getBoolean("publicity")));
+      waypoints.add(readWaypoint(resultSet));
     }
     return Collections.unmodifiableList(waypoints);
   }

@@ -61,9 +61,15 @@ public class TestPublicWaypointManager implements PublicWaypointManager {
 
   @Override
   public @Nullable Cell getWaypoint(@NotNull String name) throws DataAccessException {
+    Waypoint waypoint = resolveWaypoint(name);
+    return waypoint == null ? null : waypoint.location();
+  }
+
+  @Override
+  public @Nullable Waypoint resolveWaypoint(@NotNull String name) {
     return waypoints.stream()
         .filter(waypoint -> waypoint.nameId().equalsIgnoreCase(name) || waypoint.name().equalsIgnoreCase(name))
-        .findFirst().map(Waypoint::location).orElse(null);
+        .findFirst().orElse(null);
   }
 
   @Override

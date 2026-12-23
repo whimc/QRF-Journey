@@ -80,6 +80,11 @@ public class SqlPublicWaypointManager
   }
 
   @Override
+  public @Nullable Waypoint resolveWaypoint(@NotNull String name) throws DataAccessException {
+    return resolveWaypoint(null, name);
+  }
+
+  @Override
   public List<Waypoint> getAll() throws DataAccessException {
     return getWaypoints(null, false);
   }

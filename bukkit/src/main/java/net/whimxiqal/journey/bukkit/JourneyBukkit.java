@@ -26,6 +26,7 @@ package net.whimxiqal.journey.bukkit;
 import java.util.Arrays;
 import java.util.stream.Collectors;
 import net.whimxiqal.journey.Journey;
+import net.whimxiqal.journey.JourneyApiProvider;
 import net.whimxiqal.journey.ProxyImpl;
 import net.whimxiqal.journey.bukkit.listener.PluginDisableListener;
 import net.whimxiqal.journey.command.JourneyConnectorProvider;
@@ -100,6 +101,8 @@ public final class JourneyBukkit extends JavaPlugin {
       setEnabled(false);
       return;
     }
+
+    JourneyApiProvider.get().registerTunnels(getName(), BukkitTransitLinks.load(getDataFolder().toPath(), getLogger()));
 
     // Register command
     CommandRegistrar registrar = PaperRegistrarProvider.get(this);

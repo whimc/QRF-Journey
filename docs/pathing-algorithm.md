@@ -1,6 +1,6 @@
 # How Journey finds a path
 
-This describes pathfinding on the `QRF-WHIMC-update` branch (tip `a51418b`, v1.3.6). A player search is a destination search: from the player's block to a waypoint, player, or other cell. The same local search is also used for "go to this world" and "find the surface."
+This describes the WHIMC preview. A destination can be a waypoint, player, cell or explicitly configured region. A player already inside a mapped region finishes immediately. A covered start can follow a validated [precomputed walking field](region-navigation.md) before the route graph is built.
 
 A search can fail even when a human could walk there. The usual causes are the time limit, the visited-block limit, missing portal links, and terrain the movement rules refuse to cross.
 
@@ -23,14 +23,14 @@ The loop lives in `GraphGoalSearchSession.runSearchUnit`. The graph solver is `W
 
 At the start of a destination search (`GraphGoalSearchSession.initSearch`):
 
-- Collect every tunnel the player is allowed to use.
+- Collect permitted tunnels. Discard branches unreachable from the start world or unable to lead to the target world. Persisted links require loaded worlds.
 - Group them by the world they leave and the world they arrive in.
 - Add an edge from the player to every tunnel that leaves the player's world.
-- Add an edge from every arrival in a world to every departure in that same world.
+- Connect arrivals to other departures in the same world, retaining alternate entrances and one-way transfers.
 - If the destination is in the same world, add a direct player-to-destination edge.
 - Add an edge from every tunnel that arrives in the destination world to the destination.
 
-Each edge is a `DestinationPathTrial`. Before it is actually searched, its length is an estimate (`PlanarOrientedDistanceFunction`): horizontal distance, plus extra cost when the height difference has to be climbed on a slope rather than walked flat. Tunnel nodes add their own cost. A nether or recorded teleport costs 8.
+Each walking edge is a `DestinationPathTrial`. Regional final legs use distance to the nearest accepted volume. For a conventional point leg, `PlanarOrientedDistanceFunction` estimates horizontal travel with an added cost for climbing. Tunnel nodes add their own cost. A nether or recorded teleport costs 8.
 
 Dijkstra uses those estimates to choose which route to try first. The first pass prefers edges that already have a cached path (`CachingStatus.ALWAYS_USE`). If that finds nothing, it allows uncached edges. If a candidate route's local searches fail without changing the graph, it turns the cache off and tries again (`NEVER_USE`). A failed local search removes that edge from consideration, so the next Dijkstra run picks a different route.
 
@@ -42,12 +42,12 @@ When no sequence of edges reaches the destination, the search stops as failed. T
 
 - The open set is a priority queue. A node's priority is distance walked so far plus `1.7` times the straight-line distance to the goal (`WeightedDistanceCostFunction`, `COST_FUNCTION_WEIGHT = 1.7`).
 - The weight is above 1, so the search prefers nodes that look closer to the goal and can return a longer path than a pure shortest path.
-- A node is done only when it is the exact destination cell. `SUFFICIENT_COMPLETION_DISTANCE_SQUARED` is 0. Standing next to the target is not success. The destination must be a cell a mode can step onto (the feet block), not the floor under it.
+- A point search ends at the exact feet block. A regional search ends at a reachable position inside any configured shape in the destination world. During navigation, the usual point tolerance applies only to points.
 - Each expansion asks every enabled mode for the blocks it can reach from here, usually the surrounding 3×3×3. The step cost is Euclidean distance to that neighbor.
 - The search yields every 1000 newly visited cells (`CELLS_PER_EXECUTION_CYCLE`) so other work can run.
 - Up to 16 local searches run at once (`search.max-searches`). Extra ones wait or steal a slot from a search that already has several running. Waiting does not fail the search by itself, but it burns the timeout.
 
-Successful paths are written to the path cache when the ends are persistent (waypoints, portals). The next search can reuse them if `Path.test` still finds each step reachable. A cached path that the world no longer allows is thrown out and searched again.
+Successful point paths can be written to the SQL cache when both ends are persistent. The next search can reuse a saved point path if `Path.test` finds each step reachable. A failure triggers a fresh search for that request. Regional final legs and legs guided by a field stay out of the SQL cache.
 
 ## Movement modes
 
@@ -74,7 +74,7 @@ Fly and dig are the flags that add or remove a mode. The door flag changes how i
 - a player or entity uses a nether or end portal (`PlayerPortalEvent`, `EntityPortalEvent`), or
 - a player teleports across worlds by some other means (`PlayerTeleportEvent`), including Multiverse and custom portal plugins.
 
-Until someone has taken that teleport, Journey has no tunnel, and a cross-world search has nothing to connect the worlds. A portal whose return trip was never recorded can still be used in the outbound direction. The origin world is connected to every tunnel that leaves it, even if nothing arrives there.
+An operator can also register a verified [directed transit link](tilted-earth.md) for a scripted transfer. A portal whose return trip was never recorded can still be used in the outbound direction. The origin world is connected to every tunnel that leaves it, even if nothing arrives there.
 
 Plugins can register more tunnels through `JourneyApi.registerTunnels`. The player must have every permission the tunnel declares.
 
@@ -121,12 +121,12 @@ Typical cases:
 - A wall, fence, or closed passage blocks every neighbor. Dig is off unless `-dig` is set.
 - The player cannot fly, so air is not a path. Fly also requires the fly flag.
 - Water is only traversable by swim (or boat, if the player has one).
-- The worlds are different and no tunnel has been recorded. Someone has to use the portal or cross-world teleport once so Journey can store the link.
+- The worlds are different and no usable directed tunnel chain connects them.
 - The player lacks the tunnel's permission.
 - An ungenerated chunk sits on the route. With `search.chunk-gen.allow` false (the default), those chunks are solid barriers (`UnavailableJourneyBlock` fails every passability check).
 - The chunk cache is shut down, or the world returns a null chunk. Those blocks are solid too.
 
-Blocks outside Y `-64` (inclusive) to `256` (exclusive) are treated as air, not as a failure by themselves.
+Current Bukkit builds read each world's minimum height (inclusive) and maximum height (exclusive) when capturing a chunk. Queries outside those bounds return air. This also applies to the overhead scan for surface searches.
 
 ### Cache and repeated attempts
 

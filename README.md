@@ -14,3 +14,7 @@
 A server-side navigation tool in Minecraft 1.17 or later.
 
 For information about the plugin, visit the [website](https://journey.whimxiqal.net)
+
+## WHIMC navigation preview
+
+See [region goals and reusable routes](docs/region-navigation.md), [offline field generation](scripts/walk_fields.md) and [Tilted Earth portal setup](docs/tilted-earth.md).

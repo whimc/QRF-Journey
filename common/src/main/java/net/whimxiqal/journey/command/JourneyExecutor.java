@@ -359,21 +359,26 @@ public class JourneyExecutor implements CommandExecutor {
           return;
         }
         Journey.get().proxy().schedulingManager().schedule(() -> {
-          Cell endLocation = Journey.get().proxy().dataManager().publicWaypointManager().getWaypoint(name);
+          Waypoint waypoint = Journey.get().proxy().dataManager().publicWaypointManager().resolveWaypoint(name);
 
-          if (endLocation == null) {
+          if (waypoint == null) {
             Messages.COMMAND_WAYPOINT_SERVER_NOT_FOUND.sendTo(src.audience(), Formatter.ERROR, name);
             return;
           }
 
           // schedule back on main thread
-          Journey.get().proxy().schedulingManager().schedule(() -> destinationSearch(location.get(), endLocation), false);
+          Journey.get().proxy().schedulingManager().schedule(
+              () -> destinationSearch(location.get(), waypoint.location(), waypoint.nameId()), false);
         }, true);
       }
 
       private void destinationSearch(Cell startLocation, Cell endLocation) {
+        destinationSearch(startLocation, endLocation, null);
+      }
+
+      private void destinationSearch(Cell startLocation, Cell endLocation, String publicWaypointId) {
         InternalJourneyPlayer player = InternalJourneyPlayer.from(src);
-        DestinationGoalSearchSession session = new DestinationGoalSearchSession(player, startLocation, endLocation, false, true);
+        DestinationGoalSearchSession session = new DestinationGoalSearchSession(player, startLocation, endLocation, false, true, publicWaypointId);
         session.addFlags(Journey.get().searchManager().getFlagPreferences(player.uuid(), false));
         session.addFlags(flags);
 

@@ -8,6 +8,10 @@ public class UnavailableJourneyChunk extends JourneyChunk {
     super(chunkId);
   }
 
+  public UnavailableJourneyChunk(ChunkId chunkId, int minY, int maxYExclusive) {
+    super(chunkId, minY, maxYExclusive);
+  }
+
   @Override
   public JourneyBlock realBlock(int x, int y, int z, FlagSet flagSet) {
     return new UnavailableJourneyBlock(toCell(x, y, z));

@@ -81,7 +81,7 @@ public class Path implements Serializable {
   }
 
   public static Path fromTunnel(Tunnel tunnel) {
-    return new Path(tunnel.origin(), Collections.singletonList(new Step(tunnel.destination(), 0, ModeType.TUNNEL, tunnel::prompt)),
+    return new Path(tunnel.origin(), Collections.singletonList(new TunnelStep(tunnel)),
         tunnel.cost(), tunnel::prompt, tunnel::testCompletion);
   }
 

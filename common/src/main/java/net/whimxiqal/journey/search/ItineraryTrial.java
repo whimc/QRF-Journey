@@ -23,6 +23,7 @@
 
 package net.whimxiqal.journey.search;
 
+import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
@@ -197,16 +198,25 @@ public class ItineraryTrial {
     }
 
     List<List<Step>> flattenedList = alternatingList.flatten(tunnel -> {
-      if (tunnel == null) {
+      // The graph's zero-cost endpoints are placeholders, never physical tunnel steps.
+      // In particular, appending the marker would undo a successful regional arrival.
+      if (tunnel == null || tunnel == alternatingList.getFirst()
+          || (session instanceof DestinationGoalSearchSession && tunnel == alternatingList.getLast())) {
         return null;
-      } else {
-        return Path.fromTunnel(tunnel).getSteps();
       }
+      return Path.fromTunnel(tunnel).getSteps();
     }, trial -> trial.getPath().getSteps() /* Path must exist because we didn't fail */);
-    List<Step> allSteps = new LinkedList<>();
+    List<Step> allSteps = new ArrayList<>();
     for (List<Step> list : flattenedList) {
-      if (list != null) {
-        allSteps.addAll(list);
+      if (list == null) {
+        continue;
+      }
+      for (Step step : list) {
+        if (step.mode() == ModeType.NONE && !allSteps.isEmpty()
+            && step.location().equals(allSteps.getLast().location())) {
+          continue; // The tunnel already supplies the first step of the next leg.
+        }
+        allSteps.add(step);
       }
     }
     state.set(ResultState.STOPPED_SUCCESSFUL);

@@ -59,15 +59,34 @@ public abstract class GraphGoalSearchSession<G extends SearchGraph> extends Sear
 
   @Override
   public void asyncSearch() {
-    state.getAndUpdate(current -> ResultState.RUNNING);
+    timer.start();
+    if (!state.compareAndSet(ResultState.IDLE, ResultState.RUNNING)) {
+      if (evaluateState()) {
+        complete(null);
+      }
+      return;
+    }
+    if (!tryDirectRoute()) {
+      runGraphSearch();
+    }
+  }
+
+  /** Allow an already-covered destination to bypass the portal graph and its SQL lookups. */
+  protected boolean tryDirectRoute() {
+    return false;
+  }
+
+  protected final void runGraphSearch() {
+    if (evaluateState()) {
+      complete(null);
+      return;
+    }
     initSearch();
     runSearchUnit();
   }
 
   private void initSearch() {
     synchronized (stateInfo) {
-      super.timer.start();
-
       List<Tunnel> relevant = relevantTunnels(tunnels(), origin.domain(), destinationDomain);
       for (Tunnel tunnel : relevant) {
         stateInfo.allDomains.add(tunnel.origin().domain());

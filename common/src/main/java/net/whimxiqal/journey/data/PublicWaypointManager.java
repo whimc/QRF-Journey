@@ -25,11 +25,15 @@ package net.whimxiqal.journey.data;
 
 import net.whimxiqal.journey.Cell;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A manager to handle public endpoints.
  */
 public interface PublicWaypointManager extends PublicWaypointProvider {
+
+  /** Resolve the canonical ID and coordinates together, even when the input is a display alias. */
+  @Nullable Waypoint resolveWaypoint(@NotNull String name) throws DataAccessException;
 
   /**
    * Add a server endpoint.

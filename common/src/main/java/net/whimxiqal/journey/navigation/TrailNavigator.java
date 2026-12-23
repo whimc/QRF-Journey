@@ -37,6 +37,7 @@ import net.whimxiqal.journey.math.Vector;
 import net.whimxiqal.journey.navigation.option.NavigatorOption;
 import net.whimxiqal.journey.navigation.option.NavigatorOptionValues;
 import net.whimxiqal.journey.navigation.option.ParseNavigatorOptionException;
+import net.whimxiqal.journey.search.ModeType;
 import net.whimxiqal.journey.search.SearchStep;
 import net.whimxiqal.journey.Color;
 import net.whimxiqal.journey.util.ColorUtil;
@@ -162,11 +163,12 @@ public class TrailNavigator implements Navigator {
         for (int i = 1; i < steps.size(); i++) {
           Cell from = steps.get(i - 1).location();
           Cell to = steps.get(i).location();
-          if (from.domain() != to.domain()) {
-            if (from.domain() == playerDomain) {
-              // Do not consider later worlds until the player leaves this one
-              break;
+          if (steps.get(i).mode() == ModeType.TUNNEL || from.domain() != to.domain()) {
+            if (i >= progress.currentStepIndex()) {
+              break; // The trail ends at an untraversed portal, including same-world transports.
             }
+            bestStepIndex = -1;
+            bestDistanceSquared = Double.MAX_VALUE;
             continue;
           }
           if (from.domain() != playerDomain) {
@@ -215,12 +217,8 @@ public class TrailNavigator implements Navigator {
       while (illuminatedDistance <= CACHED_JOURNEY_STEPS_LENGTH && stepIndex < steps.size()) {
         Cell from = steps.get(stepIndex - 1).location();
         Cell to = steps.get(stepIndex).location();
-        if (from.domain() != to.domain()) {
-          if (from.domain() == playerDomain) {
-            break;
-          }
-          stepIndex++;
-          continue;
+        if (steps.get(stepIndex).mode() == ModeType.TUNNEL || from.domain() != to.domain()) {
+          break;
         }
         if (from.domain() != playerDomain) {
           stepIndex++;

@@ -23,23 +23,26 @@
 
 package net.whimxiqal.journey.search.function;
 
+import java.util.function.ToDoubleFunction;
 import net.whimxiqal.journey.Cell;
 
 public class WeightedDistanceCostFunction extends CostFunction {
 
-  private final DistanceFunction distanceFunction;
-  private final Cell destination;
+  private final ToDoubleFunction<Cell> distance;
   private final double weight;
 
   public WeightedDistanceCostFunction(DistanceFunction distanceFunction, Cell destination, double weight) {
-    this.distanceFunction = distanceFunction;
-    this.destination = destination;
+    this(origin -> distanceFunction.distance(origin, destination), weight);
+  }
+
+  public WeightedDistanceCostFunction(ToDoubleFunction<Cell> distance, double weight) {
+    this.distance = distance;
     this.weight = weight;
   }
 
   @Override
   public double apply(Cell cell, double existingCost) {
-    return existingCost + weight * distanceFunction.distance(cell, destination);
+    return existingCost + weight * distance.applyAsDouble(cell);
   }
 
   @Override

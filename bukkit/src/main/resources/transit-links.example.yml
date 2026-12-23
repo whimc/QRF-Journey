@@ -1,0 +1,21 @@
+# Copy to plugins/Journey/transit-links.yml after inspecting the site.
+# These Tilted Earth candidates are unsurveyed in game. All are disabled.
+# Each tuple is [world UUID, x, y, z] for the player's feet at the walkable
+# approach and the stable landing after the complete scripted transfer.
+links:
+  warm-to-frozen:
+    enabled: false
+    from: [5b703589-cc27-49b2-b69c-1ff55abc1fe4, 401, 73, -457]
+    to: [8e54c09f-14b7-4fe0-9df2-690c1fcfea82, 384, 81, -410]
+    prompt: "Step into the time portal to travel to the frozen season."
+    # permission: journey.transit.warm-to-frozen
+  frozen-to-melting:
+    enabled: false
+    from: [8e54c09f-14b7-4fe0-9df2-690c1fcfea82, 189, 83, 179]
+    to: [496e2a66-2aad-45d9-a657-04ab306428e2, 413, 69, -505]
+    prompt: "Step into the time portal to travel to the melting season."
+  melting-to-warm:
+    enabled: false
+    from: [496e2a66-2aad-45d9-a657-04ab306428e2, 189, 83, 179]
+    to: [5b703589-cc27-49b2-b69c-1ff55abc1fe4, 190, 83, 174]
+    prompt: "Step into the time portal to travel to the warm season."

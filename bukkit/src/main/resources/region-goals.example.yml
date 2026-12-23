@@ -1,0 +1,31 @@
+# Opt in by copying selected entries to plugins/Journey/region-goals.yml.
+# Use the lower-case public waypoint name_id and the destination world's UUID.
+# File changes apply to new searches. Delete the file to restore point searches.
+# Each entry accepts the union of named WorldGuard regions and inclusive cuboids.
+# A cuboid uses [minX, minY, minZ, maxX, maxY, maxZ] at the player's feet.
+# Fields are optional regular files under plugins/Journey/fields/.
+# Rebuild the field if the terrain or the target changes.
+waypoints:
+  poi-coast_south:
+    world: eb473101-56b0-4f61-8c42-8f70eef23acd
+    # Provisional NoMoon viewing area. Verify in game before enabling for participants.
+    cuboids:
+      - [-32, 70, 272, 32, 86, 287]
+    field: coast.jwf
+
+  poi-rabbits:
+    world: 5b703589-cc27-49b2-b69c-1ff55abc1fe4
+    # Provisional TiltedWarm pilot. Verify that participants can see the rabbits from this area.
+    cuboids:
+      - [118, 69, 102, 128, 76, 112]
+    field: rabbits.jwf
+
+  poi-greenhouse:
+    world: eb473101-56b0-4f61-8c42-8f70eef23acd
+    # WorldGuard is required only for entries that specify named regions.
+    regions: [nomoon-greenhouse]
+
+  # A field without shapes keeps the exact public waypoint as the goal.
+  # npc-tanyaj:
+  #   world: eb473101-56b0-4f61-8c42-8f70eef23acd
+  #   field: tanya.jwf
