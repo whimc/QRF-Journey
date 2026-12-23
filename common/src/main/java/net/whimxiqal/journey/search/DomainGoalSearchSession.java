@@ -32,7 +32,7 @@ public class DomainGoalSearchSession extends GraphGoalSearchSession<DomainSearch
   protected final int domain;
 
   public DomainGoalSearchSession(UUID callerId, Caller callerType, JourneyAgent agent, Cell origin, int destinationDomain, boolean persistentOrigin) {
-    super(callerId, callerType, agent, origin, persistentOrigin);
+    super(callerId, callerType, agent, origin, destinationDomain, persistentOrigin);
     this.domain = destinationDomain;
   }
 

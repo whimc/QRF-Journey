@@ -40,7 +40,7 @@ public class DestinationGoalSearchSession extends GraphGoalSearchSession<Destina
   public DestinationGoalSearchSession(UUID callerId, Caller callerType, JourneyAgent agent,
                                       Cell origin, Cell destination,
                                       boolean persistentOrigin, boolean persistentDestination) {
-    super(callerId, callerType, agent, origin, persistentOrigin);
+    super(callerId, callerType, agent, origin, destination.domain(), persistentOrigin);
     this.destination = destination;
     this.persistentDestination = persistentDestination;
   }

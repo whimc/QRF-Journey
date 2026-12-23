@@ -23,6 +23,7 @@
 
 package net.whimxiqal.journey.search;
 
+import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -45,12 +46,14 @@ public abstract class GraphGoalSearchSession<G extends SearchGraph> extends Sear
 
   protected final Cell origin;
   protected final boolean persistentOrigin;
+  private final int destinationDomain;
   protected final State stateInfo = new State();
 
   public GraphGoalSearchSession(UUID callerId, Caller callerType, JourneyAgent agent,
-                                Cell origin, boolean persistentOrigin) {
+                                Cell origin, int destinationDomain, boolean persistentOrigin) {
     super(callerId, callerType, agent);
     this.origin = origin;
+    this.destinationDomain = destinationDomain;
     this.persistentOrigin = persistentOrigin;
   }
 
@@ -65,7 +68,8 @@ public abstract class GraphGoalSearchSession<G extends SearchGraph> extends Sear
     synchronized (stateInfo) {
       super.timer.start();
 
-      for (Tunnel tunnel : tunnels()) {
+      List<Tunnel> relevant = relevantTunnels(tunnels(), origin.domain(), destinationDomain);
+      for (Tunnel tunnel : relevant) {
         stateInfo.allDomains.add(tunnel.origin().domain());
         stateInfo.allDomains.add(tunnel.destination().domain());
       }
@@ -78,7 +82,7 @@ public abstract class GraphGoalSearchSession<G extends SearchGraph> extends Sear
       }
 
       // Fill tunnel maps
-      for (Tunnel tunnel : tunnels()) {
+      for (Tunnel tunnel : relevant) {
         stateInfo.tunnelsByOriginDomain.get(tunnel.origin().domain()).add(tunnel);
         stateInfo.tunnelsByDestinationDomain.get(tunnel.destination().domain()).add(tunnel);
       }
@@ -102,7 +106,8 @@ public abstract class GraphGoalSearchSession<G extends SearchGraph> extends Sear
       for (Integer domain : stateInfo.allDomains) {
         for (Tunnel pathTrialOriginTunnel : stateInfo.tunnelsByDestinationDomain.get(domain)) {
           for (Tunnel pathTrialDestinationTunnel : stateInfo.tunnelsByOriginDomain.get(domain)) {
-            if (pathTrialOriginTunnel.destination().domain() != pathTrialDestinationTunnel.origin().domain()) {
+            // A nonnegative route never needs to traverse the very same tunnel twice in a row.
+            if (pathTrialOriginTunnel == pathTrialDestinationTunnel) {
               continue;
             }
             stateInfo.searchGraph.addPathTrialTunnelToTunnel(
@@ -115,6 +120,50 @@ public abstract class GraphGoalSearchSession<G extends SearchGraph> extends Sear
 
       initSearchExtra();
     }
+  }
+
+  /**
+   * Prune before creating walking trials, each of which can require a database lookup.
+   * Only consider tunnels available to this agent. A route can use a tunnel only if it
+   * can reach the entrance world and get from the exit world to the goal. Keep cycles
+   * and parallel tunnels because their endpoints can reach different parts of a world.
+   */
+  static List<Tunnel> relevantTunnels(List<Tunnel> tunnels, int origin, int destination) {
+    if (tunnels.isEmpty()) {
+      return List.of();
+    }
+    Map<Integer, Set<Integer>> forward = new HashMap<>();
+    Map<Integer, Set<Integer>> reverse = new HashMap<>();
+    for (Tunnel tunnel : tunnels) {
+      int from = tunnel.origin().domain();
+      int to = tunnel.destination().domain();
+      forward.computeIfAbsent(from, ignored -> new HashSet<>()).add(to);
+      reverse.computeIfAbsent(to, ignored -> new HashSet<>()).add(from);
+    }
+    Set<Integer> fromOrigin = reachable(origin, forward);
+    if (!fromOrigin.contains(destination)) {
+      return List.of();
+    }
+    Set<Integer> toDestination = reachable(destination, reverse);
+    return tunnels.stream()
+        .filter(tunnel -> fromOrigin.contains(tunnel.origin().domain())
+            && toDestination.contains(tunnel.destination().domain()))
+        .toList();
+  }
+
+  private static Set<Integer> reachable(int start, Map<Integer, Set<Integer>> neighbors) {
+    Set<Integer> visited = new HashSet<>();
+    ArrayDeque<Integer> pending = new ArrayDeque<>();
+    visited.add(start);
+    pending.add(start);
+    while (!pending.isEmpty()) {
+      for (int next : neighbors.getOrDefault(pending.remove(), Set.of())) {
+        if (visited.add(next)) {
+          pending.add(next);
+        }
+      }
+    }
+    return visited;
   }
 
   abstract G createSearchGraph();
