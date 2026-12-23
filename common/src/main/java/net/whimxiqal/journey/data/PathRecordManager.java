@@ -86,8 +86,9 @@ public interface PathRecordManager {
    * @param origin      the original cell
    * @param destination the destination cell
    * @param modeTypes   the mode types used to traverse to the destination
-   * @return the new path
+   * @return the new path, or null on a cache miss
    */
+  @Nullable
   Path getPath(Cell origin, Cell destination, Set<ModeType> modeTypes);
 
   /**

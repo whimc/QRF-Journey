@@ -109,6 +109,10 @@ public class ItineraryTrial {
         }
       }
       if (!pathTrialDone) {
+        // Cached trials start in STOPPED_SUCCESSFUL. Reopen a rejected walk before scheduling it.
+        if (pathTrial.isFromCache()) {
+          pathTrial.reset();
+        }
         pathTrialsToExecute.add(pathTrial);
       }
     }

@@ -24,22 +24,29 @@
 package net.whimxiqal.journey.search;
 
 import java.lang.reflect.Field;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
+import net.whimxiqal.journey.Cell;
 import net.whimxiqal.journey.Journey;
 import net.whimxiqal.journey.JourneyTestHarness;
+import net.whimxiqal.journey.Tunnel;
 import net.whimxiqal.journey.manager.DistributedWorkManager;
 import net.whimxiqal.journey.manager.TestSchedulingManager;
 import net.whimxiqal.journey.navigation.Itinerary;
+import net.whimxiqal.journey.navigation.Path;
+import net.whimxiqal.journey.navigation.Step;
 import net.whimxiqal.journey.platform.TestJourneyPlayer;
 import net.whimxiqal.journey.platform.TestPlatformProxy;
 import net.whimxiqal.journey.platform.WorldLoader;
 import net.whimxiqal.journey.search.flag.FlagSet;
 import net.whimxiqal.journey.search.flag.Flags;
+import net.whimxiqal.journey.tools.AlternatingList;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,6 +98,25 @@ public class SimpleSearchTests extends JourneyTestHarness {
   @Test
   void destinationSearchSameWorld() throws InterruptedException, ExecutionException {
     runDestinationSearch("1", "2", ResultState.STOPPED_SUCCESSFUL);
+  }
+
+  @Test
+  void invalidCachedWalkIsRecalculated() throws Exception {
+    SearchSession session = destinationSession("1", "2");
+    session.initialize();
+    Cell origin = TestPlatformProxy.pois.get("1");
+    Cell destination = TestPlatformProxy.pois.get("2");
+    // A single walking step can no longer span the two endpoints.
+    Path stale = new Path(origin, List.of(new Step(origin, 0, ModeType.NONE),
+        new Step(destination, 1, ModeType.WALK)), 1);
+    DestinationPathTrial cached = DestinationPathTrial.cached(session, origin, destination, session.modes(), stale);
+    var legs = AlternatingList.<Tunnel, DestinationPathTrial, Object>builder(Tunnel.builder(origin, origin).build());
+    legs.addLast(cached, Tunnel.builder(destination, destination).build());
+    var trial = new ItineraryTrial(session, origin, legs.build(), session.flags());
+    var result = trial.attempt(true).get(5, TimeUnit.SECONDS);
+    Assertions.assertEquals(ResultState.STOPPED_SUCCESSFUL, result.state());
+    Assertions.assertFalse(cached.isFromCache());
+    Assertions.assertTrue(cached.getPath().getSteps().size() > 2);
   }
 
   @Test

@@ -30,12 +30,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
-import java.util.LinkedList;
+import java.util.EnumSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import net.whimxiqal.journey.Cell;
 import net.whimxiqal.journey.Journey;
@@ -87,8 +84,8 @@ public class SqlPathRecordManager
         if (oldRecord.pathCost() <= path.getCost()) {
           continue;
         }
-        if (modeTypes.containsAll(oldRecord.modes().stream().map(PathTrialModeRecord::modeType).toList())) {
-          // this path distance is better and can do it in the same or fewer modes, so delete the current one
+        if (oldRecord.modes().stream().map(PathTrialModeRecord::modeType).toList().containsAll(modeTypes)) {
+          // A faster route requiring extra modes cannot replace a walk-only route.
           connection.prepareStatement("DELETE FROM " + SqlManager.CACHED_PATHS_TABLE
                   + " WHERE "
                   + "id = " + oldRecord.id())
@@ -233,128 +230,122 @@ public class SqlPathRecordManager
   }
 
   /**
-   * Get all records that have this origin and destination,
-   * but do not populate the internal cells, but <b>do</b> populate
-   * the modes.
-   *
-   * @param origin      the origin location
-   * @param destination the destination location
-   * @return a list of all records
+   * Load complete records for these endpoints, or just the cheapest compatible one when
+   * allowedModes is supplied. Keep a single connection even when several searches run at once.
    */
-  private List<PathTrialRecord> getRecordsWithoutCells(Cell origin, Cell destination) {
-    try (Connection connection = getConnectionController().establishConnection()) {
-      ResultSet recordResult = connection.prepareStatement("SELECT * FROM "
-              + SqlManager.CACHED_PATHS_TABLE
-              + " WHERE "
-              + "origin_x = " + origin.blockX() + " AND "
-              + "origin_y = " + origin.blockY() + " AND "
-              + "origin_z = " + origin.blockZ() + " AND "
-              + "destination_x = " + destination.blockX() + " AND "
-              + "destination_y = " + destination.blockY() + " AND "
-              + "destination_z = " + destination.blockZ() + " AND "
-              + "domain_id = '" + origin.domain() + "'")
-          .executeQuery();
-      List<PathTrialRecord> records = new LinkedList<>();
-      while (recordResult.next()) {
-        PathTrialRecord record = extractRecord(recordResult);
-        ResultSet modeResult = connection.prepareStatement("SELECT * FROM "
-            + SqlManager.CACHED_PATH_MODES_TABLE
-            + " WHERE "
-            + "path_id = " + record.id()).executeQuery();
-        while (modeResult.next()) {
-          record.modes().add(new PathTrialModeRecord(record,
-              Objects.requireNonNull(ModeType.get(modeResult.getInt("mode_type")))));
-        }
-        records.add(record);
-      }
+  private List<PathTrialRecord> loadRecords(Cell origin, Cell destination, @Nullable Set<ModeType> allowedModes) {
+    if (origin.domain() != destination.domain()) {
+      return Collections.emptyList();
+    }
+    String sql = "SELECT * FROM " + CACHED_PATHS_TABLE
+        + " WHERE origin_x = ? AND origin_y = ? AND origin_z = ?"
+        + " AND destination_x = ? AND destination_y = ? AND destination_z = ?"
+        + " AND domain_id = ? ORDER BY path_length, id DESC";
+    try (Connection connection = getConnectionController().establishConnection();
+         PreparedStatement paths = connection.prepareStatement(sql);
+         PreparedStatement modes = connection.prepareStatement(
+             "SELECT mode_type FROM " + CACHED_PATH_MODES_TABLE + " WHERE path_id = ?");
+         PreparedStatement cells = connection.prepareStatement(
+             "SELECT * FROM " + CACHED_PATH_CELLS_TABLE + " WHERE path_id = ? ORDER BY path_index")) {
+      paths.setInt(1, origin.blockX());
+      paths.setInt(2, origin.blockY());
+      paths.setInt(3, origin.blockZ());
+      paths.setInt(4, destination.blockX());
+      paths.setInt(5, destination.blockY());
+      paths.setInt(6, destination.blockZ());
+      // A domain index is process-local. Match the same BINARY(16) UUID used by report().
+      paths.setBytes(7, UUIDUtil.uuidToBytes(Journey.get().domainManager().domainId(origin.domain())));
 
-      return records;
+      List<PathTrialRecord> matches = new ArrayList<>();
+      try (ResultSet rows = paths.executeQuery()) {
+        while (rows.next()) {
+          PathTrialRecord record = extractRecord(rows);
+          if (!readModes(record, modes, allowedModes) || !readCells(record, cells, origin, destination)) {
+            continue;
+          }
+          matches.add(record);
+          if (allowedModes != null) {
+            break;
+          }
+        }
+      }
+      return matches;
     } catch (SQLException e) {
       e.printStackTrace();
       return Collections.emptyList();
     }
+  }
+
+  private boolean readModes(PathTrialRecord record, PreparedStatement modes,
+                            @Nullable Set<ModeType> allowedModes) throws SQLException {
+    modes.setLong(1, record.id());
+    try (ResultSet rows = modes.executeQuery()) {
+      while (rows.next()) {
+        ModeType mode = ModeType.get(rows.getInt("mode_type"));
+        if (mode == null || (allowedModes != null && !allowedModes.contains(mode))) {
+          return false;
+        }
+        record.modes().add(new PathTrialModeRecord(record, mode));
+      }
+    }
+    return true;
+  }
+
+  private boolean readCells(PathTrialRecord record, PreparedStatement cells,
+                            Cell origin, Cell destination) throws SQLException {
+    // A cache writer can still be inserting the steps. Never return a walk that ends partway.
+    Set<ModeType> recordedModes = EnumSet.noneOf(ModeType.class);
+    record.modes().forEach(m -> recordedModes.add(m.modeType()));
+    cells.setLong(1, record.id());
+    try (ResultSet rows = cells.executeQuery()) {
+      while (rows.next()) {
+        int index = rows.getInt("path_index");
+        ModeType mode = ModeType.get(rows.getInt("mode_type"));
+        if (index != record.cells().size() || mode == null) {
+          return false;
+        }
+        if (index == 0 ? mode != ModeType.NONE : mode == ModeType.NONE || !recordedModes.contains(mode)) {
+          return false;
+        }
+        record.cells().add(new PathTrialCellRecord(record, rows.getInt("x"), rows.getInt("y"),
+            rows.getInt("z"), index, mode));
+      }
+    }
+    return !record.cells().isEmpty()
+        && record.cells().getFirst().toCell().equals(origin)
+        && record.cells().getLast().toCell().equals(destination);
   }
 
   @Override
   public @NotNull List<PathTrialRecord> getRecords(Cell origin, Cell destination) {
-    try (Connection connection = getConnectionController().establishConnection()) {
-      List<PathTrialRecord> emptyRecords = getRecordsWithoutCells(origin, destination);
-
-      // Add the subcomponents (modes and cells) to the previously empty records
-      for (PathTrialRecord emptyRecord : emptyRecords) {
-        ResultSet cellResult = connection.prepareStatement("SELECT * FROM "
-            + SqlManager.CACHED_PATH_CELLS_TABLE
-            + " WHERE "
-            + "path_id = " + emptyRecord.id()).executeQuery();
-        while (cellResult.next()) {
-          emptyRecord.cells().add(extractCell(emptyRecord, cellResult));
-        }
-      }
-      return emptyRecords;
-    } catch (SQLException e) {
-      e.printStackTrace();
-      return Collections.emptyList();
-    }
-  }
-
-  @Nullable
-  private PathTrialRecord findRecordWithModes(Collection<PathTrialRecord> records, Set<ModeType> modeTypes) {
-    for (PathTrialRecord record : records) {
-      if (record.modes()
-          .stream()
-          .map(PathTrialModeRecord::modeType)
-          .allMatch(modeTypes::contains)) {
-        return record;
-      }
-    }
-    return null;
+    return loadRecords(origin, destination, null);
   }
 
   @Override
-  public PathTrialRecord getRecord(Cell origin, Cell destination, Set<ModeType> modeTypes) {
-    return findRecordWithModes(getRecords(origin, destination), modeTypes);
+  public @Nullable PathTrialRecord getRecord(Cell origin, Cell destination, Set<ModeType> modeTypes) {
+    List<PathTrialRecord> records = loadRecords(origin, destination, modeTypes);
+    return records.isEmpty() ? null : records.getFirst();
   }
 
   @Override
-  public Path getPath(Cell origin, Cell destination, Set<ModeType> modeTypeGroup) {
-    try (Connection connection = getConnectionController().establishConnection()) {
-      PathTrialRecord record = findRecordWithModes(getRecordsWithoutCells(origin, destination),
-          modeTypeGroup);
-
-      ResultSet cellResult = connection.prepareStatement("SELECT * FROM "
-          + SqlManager.CACHED_PATH_CELLS_TABLE
-          + " WHERE "
-          + "path_id = " + record.id()).executeQuery();
-      while (cellResult.next()) {
-        record.cells().add(extractCell(record, cellResult));
-      }
-      if (record.cells().isEmpty()) {
-        throw new DataAccessException("Tried to get a path (id:" + record.id() + "), but found no path cells");
-      }
-
-      record.cells().sort(Comparator.comparing(PathTrialCellRecord::index));
-
-      LinkedList<Step> steps = new LinkedList<>();
-
-      // Add the first one because we don't move to get here
-      steps.add(new Step(record.cells().get(0).toCell(), 0, record.cells().get(0).modeType()));
-      for (int i = 1; i < record.cells().size(); i++) {
-        Cell cell = record.cells().get(i).toCell();
-        steps.add(new Step(cell,
-            cell.distanceTo(steps.getLast().location()),
-            record.cells().get(i).modeType()));
-      }
-
-      return new Path(steps.getFirst().location(), steps, record.pathCost());
-    } catch (SQLException e) {
-      e.printStackTrace();
+  public @Nullable Path getPath(Cell origin, Cell destination, Set<ModeType> modeTypes) {
+    PathTrialRecord record = getRecord(origin, destination, modeTypes);
+    if (record == null) {
       return null;
     }
+    List<Step> steps = new ArrayList<>(record.cells().size());
+    Cell previous = origin;
+    for (PathTrialCellRecord step : record.cells()) {
+      Cell cell = step.toCell();
+      steps.add(new Step(cell, previous.distanceTo(cell), step.modeType()));
+      previous = cell;
+    }
+    return new Path(origin, steps, record.pathCost());
   }
 
   @Override
-  public boolean containsRecord(Cell origin, Cell destination, Set<ModeType> modeTypeGroup) {
-    return findRecordWithModes(getRecordsWithoutCells(origin, destination), modeTypeGroup) != null;
+  public boolean containsRecord(Cell origin, Cell destination, Set<ModeType> modeTypes) {
+    return getRecord(origin, destination, modeTypes) != null;
   }
 
   private PathTrialRecord extractRecord(final ResultSet resultSet) throws SQLException {
@@ -362,7 +353,7 @@ public class SqlPathRecordManager
         resultSet.getLong("id"),
         resultSet.getDate("created"),
         resultSet.getLong("duration"),
-        resultSet.getLong("path_length"),
+        resultSet.getDouble("path_length"),
         resultSet.getInt("origin_x"),
         resultSet.getInt("origin_y"),
         resultSet.getInt("origin_z"),
@@ -370,20 +361,8 @@ public class SqlPathRecordManager
         resultSet.getInt("destination_y"),
         resultSet.getInt("destination_z"),
         Journey.get().domainManager().domainIndex(UUIDUtil.bytesToUuid(resultSet.getBytes("domain_id"))),
-        new LinkedList<>(),
-        new LinkedList<>()
-    );
-  }
-
-  private PathTrialCellRecord extractCell(final PathTrialRecord record,
-                                          final ResultSet resultSet) throws SQLException {
-    return new PathTrialCellRecord(
-        record,
-        resultSet.getInt("x"),
-        resultSet.getInt("y"),
-        resultSet.getInt("z"),
-        resultSet.getInt("path_index"),
-        Objects.requireNonNull(ModeType.get(resultSet.getInt("mode_type")))
+        new ArrayList<>(),
+        new ArrayList<>()
     );
   }
 
