@@ -30,9 +30,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.logging.Logger;
 import net.whimxiqal.journey.Cell;
+import net.whimxiqal.journey.navigation.SceneTunnel;
+import net.whimxiqal.journey.search.RegionGoal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -50,7 +53,25 @@ class BukkitTransitLinksTest {
     }
     assertTrue(BukkitTransitLinks.load(folder, LOGGER).links().isEmpty());
     Files.writeString(file, Files.readString(file).replace("enabled: false", "enabled: true"));
-    assertEquals(3, BukkitTransitLinks.load(folder, LOGGER).links().size());
+    var supplier = BukkitTransitLinks.load(folder, LOGGER);
+    assertEquals(4, supplier.links().size());
+    var snapshots = new java.util.concurrent.atomic.AtomicInteger();
+    var routes = supplier.tunnels(null, p -> new Cell(p.x(), p.y(), p.z(), p.world().hashCode()), scene -> {
+      snapshots.incrementAndGet();
+      var box = switch (scene.region()) {
+        case "timetraveltunnel" -> new RegionGoal.Cuboid(-1011, -49, 432, -1007, 310, 436);
+        case "twomoonstimetraveltunnel" -> new RegionGoal.Cuboid(-446, 63, 125, -442, 229, 131);
+        default -> throw new AssertionError(scene);
+      };
+      return new RegionGoal(scene.world().hashCode(), List.of(box));
+    });
+    assertEquals(2, snapshots.get());
+    assertEquals(4, routes.size());
+    assertTrue(routes.stream().allMatch(SceneTunnel.class::isInstance));
+    SceneTunnel tide = (SceneTunnel) routes.stream().filter(t -> t.origin().blockX() == 85).findFirst().orElseThrow();
+    assertTrue(tide.scene().contains(new Cell(-444, 225, 128, tide.origin().domain())));
+    assertFalse(tide.scene().contains(tide.destination()));
+    assertEquals(109, tide.destination().blockX());
   }
 
   @Test
@@ -68,6 +89,11 @@ class BukkitTransitLinksTest {
             enabled: true
             from: [%1$s, 1.5, 70, 3]
             to: [%2$s, 4, 71, 6]
+          bad-scene:
+            enabled: true
+            from: [%1$s, 1, 70, 3]
+            to: [%2$s, 4, 71, 6]
+            scene: [%1$s]
           bad-permission:
             enabled: true
             from: [%1$s, 1, 70, 3]
@@ -84,8 +110,8 @@ class BukkitTransitLinksTest {
     assertEquals(1, supplier.links().size());
     assertEquals("Board the ferry.", supplier.links().getFirst().prompt());
     assertTrue(supplier.tunnels(null, p -> p.world().toString().equals(OTHER)
-        ? null : new Cell(p.x(), p.y(), p.z(), 1)).isEmpty());
-    var tunnels = supplier.tunnels(null, p -> new Cell(p.x(), p.y(), p.z(), (int) p.world().getLeastSignificantBits()));
+        ? null : new Cell(p.x(), p.y(), p.z(), 1), scene -> null).isEmpty());
+    var tunnels = supplier.tunnels(null, p -> new Cell(p.x(), p.y(), p.z(), (int) p.world().getLeastSignificantBits()), scene -> null);
     assertEquals(1, tunnels.size());
     var tunnel = tunnels.getFirst();
     assertEquals(new Cell(1, 70, 3, 1), tunnel.origin());
@@ -93,6 +119,28 @@ class BukkitTransitLinksTest {
     assertEquals(Optional.of("journey.ferry"), tunnel.permission());
     assertTrue(tunnel.testCompletion(tunnel.destination()));
     assertFalse(tunnel.testCompletion(new Cell(-4, 71, 6, 1)));
+  }
+
+  @Test
+  void unavailableSceneDoesNotTurnIntoAPlainTransferOrDisableOtherLinks(@TempDir Path folder) throws IOException {
+    Files.writeString(folder.resolve("transit-links.yml"), """
+        links:
+          time:
+            enabled: true
+            from: [%1$s, 85, 65, 10]
+            to: [%2$s, 109, 65, 23]
+            scene: [%1$s, twomoonstimetraveltunnel]
+          return:
+            enabled: true
+            from: [%2$s, 46, 69, 88]
+            to: [%1$s, 31, 65, 75]
+        """.formatted(WORLD, OTHER));
+    var supplier = BukkitTransitLinks.load(folder, LOGGER);
+    var routes = supplier.tunnels(null, p -> new Cell(p.x(), p.y(), p.z(), p.world().hashCode()),
+        scene -> { throw new IllegalArgumentException("missing region"); });
+    assertEquals(1, routes.size());
+    assertEquals(46, routes.getFirst().origin().blockX());
+    assertFalse(routes.getFirst() instanceof SceneTunnel);
   }
 
   @Test
@@ -105,7 +153,7 @@ class BukkitTransitLinksTest {
             to: [%1$s, 1, 28, 3]
         """.formatted(WORLD));
     var tunnels = BukkitTransitLinks.load(folder, LOGGER)
-        .tunnels(null, p -> new Cell(p.x(), p.y(), p.z(), 1));
+        .tunnels(null, p -> new Cell(p.x(), p.y(), p.z(), 1), scene -> null);
     assertEquals(1, tunnels.size());
     assertEquals(70, tunnels.getFirst().origin().blockY());
     assertEquals(28, tunnels.getFirst().destination().blockY());

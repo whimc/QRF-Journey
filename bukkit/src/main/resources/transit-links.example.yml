@@ -1,5 +1,7 @@
 # Copy to plugins/Journey/transit-links.yml after inspecting the site.
-# These Tilted Earth candidates are unsurveyed in game. All are disabled.
+# Local Tilted Earth and Two Moons candidates. Verify each direction in game.
+# Optional scene uses [world UUID, WorldGuard region ID]. It pauses the trail
+# during the time tunnel. WHIMC-Portals still handles both teleports.
 # Each tuple is [world UUID, x, y, z] for the player's feet at the walkable
 # approach and the stable landing after the complete scripted transfer.
 links:
@@ -7,15 +9,24 @@ links:
     enabled: false
     from: [5b703589-cc27-49b2-b69c-1ff55abc1fe4, 401, 73, -457]
     to: [8e54c09f-14b7-4fe0-9df2-690c1fcfea82, 384, 81, -410]
-    prompt: "Step into the time portal to travel to the frozen season."
+    scene: [496e2a66-2aad-45d9-a657-04ab306428e2, timetraveltunnel]
+    prompt: "Enter the time portal. Follow the Jump! sign and watch the months pass on your way to the frozen season."
     # permission: journey.transit.warm-to-frozen
   frozen-to-melting:
     enabled: false
     from: [8e54c09f-14b7-4fe0-9df2-690c1fcfea82, 189, 83, 179]
     to: [496e2a66-2aad-45d9-a657-04ab306428e2, 413, 69, -505]
-    prompt: "Step into the time portal to travel to the melting season."
+    scene: [496e2a66-2aad-45d9-a657-04ab306428e2, timetraveltunnel]
+    prompt: "Enter the time portal. Follow the Jump! sign and watch the months pass on your way to the melting season."
   melting-to-warm:
     enabled: false
     from: [496e2a66-2aad-45d9-a657-04ab306428e2, 189, 83, 179]
     to: [5b703589-cc27-49b2-b69c-1ff55abc1fe4, 190, 83, 174]
-    prompt: "Step into the time portal to travel to the warm season."
+    scene: [496e2a66-2aad-45d9-a657-04ab306428e2, timetraveltunnel]
+    prompt: "Enter the time portal. Follow the Jump! sign and watch the months pass on your way to the warm season."
+  two-moons-high-to-low:
+    enabled: false
+    from: [7a5d8e17-9186-4cc3-93e3-3933560213f8, 85, 65, 10]
+    to: [a716aae6-5713-4c7a-aedf-ea1ca49917df, 109, 65, 23]
+    scene: [7a5d8e17-9186-4cc3-93e3-3933560213f8, twomoonstimetraveltunnel]
+    prompt: "Enter the time portal. Follow the Jump! sign and watch the days pass on your way to low tide."

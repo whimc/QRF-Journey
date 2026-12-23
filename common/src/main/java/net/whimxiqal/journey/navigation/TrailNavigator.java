@@ -144,7 +144,7 @@ public class TrailNavigator implements Navigator {
     // Set up illumination scheduled task for showing the paths
     illuminationTaskId = Journey.get().proxy().schedulingManager().scheduleRepeat(() -> {
       List<? extends SearchStep> steps = progress.steps();
-      if (steps.size() < 2) {
+      if (steps.size() < 2 || (progress instanceof NavigationSession session && session.inScene())) {
         return;
       }
 

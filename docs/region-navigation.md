@@ -1,12 +1,12 @@
 # Region destinations and reusable routes
 
-Journey 1.5.0-preview includes the 1.4.0 path cache repair. Existing public waypoints still supply the names, IDs and map pins. Only the public IDs listed in `plugins/Journey/region-goals.yml` opt into this feature. A WorldGuard protection region, room or habitat can exist solely for location context. Journey never publishes a region as a destination or edits its flags.
+Journey 1.5.0-preview.2 includes the 1.4.0 path cache repair. Existing public waypoints still supply the names, IDs and map pins. Only the public IDs listed in `plugins/Journey/region-goals.yml` opt into this feature. A WorldGuard protection region, room or habitat can exist solely for location context. Journey never publishes a region as a destination or edits its flags.
 
 ## Try one route on staging
 
 1. Use a test copy of the server with the matching world UUIDs, portal plugin, protection rules and public waypoints. Keep one Journey JAR in `plugins/`. Preserve the old JAR and configuration outside that directory. No SQL import or schema change is needed.
 2. Copy the fields to `plugins/Journey/fields/`. The supplied `coast.jwf` covers part of NoMoon and `rabbits.jwf` covers part of TiltedWarm. See [how to rebuild them](../scripts/walk_fields.md). Fields are optional.
-3. Copy just the desired entries under `waypoints` from [region-goals.example.yml](../bukkit/src/main/resources/region-goals.example.yml) to `plugins/Journey/region-goals.yml`. Test with a camper account. Leave [scripted transit](tilted-earth.md) disabled until staff confirm the approach, any required actions and the stable landing for each direction.
+3. Copy just the desired entries under `waypoints` from [region-goals.example.yml](../bukkit/src/main/resources/region-goals.example.yml) to `plugins/Journey/region-goals.yml`. Test with a camper account. Leave [Tilted Earth and Two Moons time tunnels](tilted-earth.md) disabled until staff confirm the approach, any required actions and the stable landing for each direction.
 4. Test the public waypoint command and the same destination through QRF-Agent. Start at spawn, a nearby portal exit, somewhere outside the field and inside the destination. Check that the actual scene is visible, the player can enter, and a different floor or season does not finish the trip. Check two players moving simultaneously.
 5. Test with the field file moved aside. Journey should still reach the configured region by searching live terrain. Remove an entry to restore point guidance on the next request. Transit links load at startup. To roll back the plugin, stop the server and replace the preview with the previous JAR.
 

@@ -36,6 +36,10 @@ final class TunnelStep extends Step {
     this.tunnel = tunnel;
   }
 
+  boolean inScene(Cell cell) {
+    return tunnel instanceof SceneTunnel transfer && transfer.scene().contains(cell);
+  }
+
   boolean arrived(Cell cell) {
     return cell.domain() == location().domain() && tunnel.testCompletion(cell);
   }

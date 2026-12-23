@@ -17,4 +17,4 @@ For information about the plugin, visit the [website](https://journey.whimxiqal.
 
 ## WHIMC navigation preview
 
-See [region goals and reusable routes](docs/region-navigation.md), [offline field generation](scripts/walk_fields.md) and [Tilted Earth portal setup](docs/tilted-earth.md).
+See [region goals and reusable routes](docs/region-navigation.md), [offline field generation](scripts/walk_fields.md) and [Tilted Earth and Two Moons time tunnels](docs/tilted-earth.md).

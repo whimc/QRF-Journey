@@ -1,31 +1,33 @@
-# Diagnosing Tilted Earth routes
+# Time tunnels on Tilted Earth and Two Moons
 
-The names of the season portals describe the intended final season. All three first send the player into a vertical shaft in `TiltedMelting`. Journey needs to know how players leave that shaft before it can plan a full trip.
+The fall is part of the lesson. Journey guides the participant to the first portal and gives one cue to follow the “Jump!” sign. The participant steps off the platform and sees the holograms as time passes. Journey pauses the trail inside the scene and waits for the exit portal to deliver the participant to the configured landing. It then resumes the walk, or completes the trip if the participant has arrived.
 
-## Follow each portal through to its exit
+WHIMC-Portals performs both teleports. WorldGuard supplies slow falling and speed, and DecentHolograms displays the timeline. Journey leaves all three alone. The route planner represents the whole sequence as one directed connection so it never has to find a walk down the shaft. The scene can provide location context without becoming a public waypoint.
 
-These are block coordinates from the local WHIMC-Portals `portalData.yml` and world snapshot. The three shaft triggers span X −1011 through −1007 and Z 432 through 436. The table pairs each landing with the next trigger below it. Confirm each transition in game before using it for routing.
+## What the local copies show
 
-| Entrance in the starting world | Landing in TiltedMelting | Trigger below | Configured exit |
-| --- | --- | --- | --- |
-| Warm · `tiltedwarm2frozen` | `timeone` (−1009, 231, 434) | `warpone` Y 90–94 | Frozen (384, 81, −410) |
-| Frozen · `tiltedfrozen2melting` | `timetwo` (−1009, 84, 434) | `warptwo` Y −39 to −36 | Melting (413, 69, −505) |
-| Melting · `tiltedmelting2warm` | `timezero` (−1009, 299, 434) | `warpzero` Y 235–237 | Warm (190, 83, 174) |
+The saved WorldGuard regions are `timetraveltunnel` in TiltedMelting and `twomoonstimetraveltunnel` in TwoMoons. The three seasonal transitions use different heights of the same shaft. Tilted Earth shows months. Two Moons shows days. The small barriers under the jump platforms are intentional.
 
-The shaft contains air, light blocks, end gateways and isolated barriers. There is no staircase inside the trigger footprint. Barriers at Y 230 and 83 sit directly beneath two landings. [WalkMode](../common/src/main/java/net/whimxiqal/journey/navigation/mode/WalkMode.java) allows a drop of up to three blocks. Increasing search limits cannot turn these vertical gaps into walking steps.
+| Trip | First portal | Scene entry at block coordinates | Bottom trigger | Expected exit |
+| --- | --- | --- | --- | --- |
+| Warm → Frozen | `tiltedwarm2frozen` | TiltedMelting `timeone` (−1009, 231, 434) | `warpone` Y 90–94 | TiltedFrozen (384, 81, −410) |
+| Frozen → Melting | `tiltedfrozen2melting` | TiltedMelting `timetwo` (−1009, 84, 434) | `warptwo` Y −39 to −36 | TiltedMelting (413, 69, −505) |
+| Melting → Warm | `tiltedmelting2warm` | TiltedMelting `timezero` (−1009, 299, 434) | `warpzero` Y 235–237 | TiltedWarm (190, 83, 174) |
+| High tide → Low tide | `TwoMoons2TwoMoonsLow` | TwoMoons `twomoonstimetunneltop` (−444, 225, 128) | `twomoonstime2twomoonslow` Y 64–68 | TwoMoonsLow (109, 65, 23) |
 
-Journey 1.3.9 treated Y 256 and above as air, hiding a barrier at Y 288 and the ceiling at Y 304 in the center column. [Chunk snapshots now use each world's height limits](../bukkit/src/main/java/net/whimxiqal/journey/bukkit/BukkitPlatformProxy.java). A search from the Y 299 landing can still exhaust its time or visited-cell budget if it tries to find a walk to the lower gateway. Check the failing leg's coordinates and the search log before changing those budgets.
+Two Moons low tide → high tide uses a separate direct return portal. Do not reverse the time tunnel. High tide has a Hub portal near the same coordinates as the low-tide return.
 
-## Check the active server
+## Why walking routes can fail
 
-1. Compare the active `journey_tunnels` rows and world UUIDs with the portal configuration. The local blank SQL dump has no tunnel rows. The [camp fixture](../scripts/journey_tunnels_camp_no_hub.sql) contains the first two entrances but neither `warpone` nor `warpzero`. The [full fixture](../scripts/journey_tunnels_from_portals.sql) includes both. Both scripts clear the table before inserting rows, so use them for comparison only.
-2. Check same-world transfers separately. The [generator](../scripts/generate_tunnel_sql.py) skips `tiltedmelting2warm`, `warptwo` and the helicopter links because both ends are in the same world. The [teleport listener](../bukkit/src/main/java/net/whimxiqal/journey/bukkit/listener/NetherListener.java) also ignores same-world teleports.
-3. Walk each route using camper permissions. Record the reachable approach, the action that continues the transfer, the final world and the first stable landing. If the sequence is automatic, register a directed transport link from the verified entrance to the final landing. If it needs player input, provide a prompt at that step. Resume the trail after confirming arrival. Test the reverse trip independently and preserve the camp restriction on Hub access.
+The first teleport stays in the same world for Melting → Warm and high → low tide. The second teleport stays in the same world for Frozen → Melting. A listener that records only cross-world travel misses part of each of these sequences. The local camp SQL seed shows just the lower portal for high → low tide. It can make a planner try to walk to the bottom of the shaft. Raising the normal three-block walking drop limit would affect ordinary terrain across all worlds.
 
-## Enable a verified transfer
+An enabled `scene` link hides matching recorded portal halves from that search. The check pairs an entry from the approach world into the specified region, or an exit from that region to the final world. It leaves unrelated routes and database records in place. No SQL import is needed. The repository's tunnel seed scripts clear the tunnel table, so avoid running them to enable this feature.
 
-Copy [transit-links.example.yml](../bukkit/src/main/resources/transit-links.example.yml) to `plugins/Journey/transit-links.yml`. The three candidates use walkable-looking approaches from the local snapshot and exits from the portal configuration. All are disabled pending in-game verification.
+## Check one direction on staging
 
-For each confirmed direction, fill in `from` and `to` as `[world UUID, x, y, z]` using integer feet coordinates. Set an optional `permission` to restrict routing to eligible players and an optional `prompt` for plain-text instructions. Set `enabled: true` only for that direction and restart Journey with the server. Both worlds must be loaded when a search starts. A same-world transfer uses the same UUID at both ends.
+1. Compare the table with the staging server's `plugins/WHIMC-Portals/portalData.yml`, loaded world UUIDs and WorldGuard region IDs. Confirm the first approach and final feet coordinates with a camper account. Check that the player can see the cue, step off the platform, read the holograms and trigger the portal at the bottom.
+2. Copy [transit-links.example.yml](../bukkit/src/main/resources/transit-links.example.yml) to `plugins/Journey/transit-links.yml`. All four examples start disabled. Use `from` and `to` for the walkable approach and final landing. Both must be outside the scene. The optional `scene` pair specifies the intermediate world UUID and WorldGuard region ID. Add any required `permission` for routing. Portal access still depends on the server's rules.
+3. Set `enabled: true` for that direction and restart staging. Select a public destination beyond the exit. At the entrance, check for one prompt. Wait on the jump platform and check that no particles or completion message distract from the holograms. At the bottom, confirm the trail resumes at the final landing, including when the world stays the same. Test with two participants at different stages.
+4. If guidance stays paused, compare the actual landing with `to`. Journey expects the correct world and a feet block within one block of the configured exit. Cancel and request a fresh route if a transfer is interrupted. To withdraw a link, disable it and restart staging.
 
-Journey only guides the player. WHIMC-Portals still performs the transfer and enforces access. The file adds routes independently of the database, so check for conflicting recorded shortcuts. To withdraw a link, set `enabled: false` and restart the server.
+WorldGuard region geometry is read when the search starts. A missing scene, plugin or unloaded world prevents the configured connection from being used. Ordinary transit links without `scene` remain available. These examples have been checked against saved data and automated tests. They still need a live walkthrough.

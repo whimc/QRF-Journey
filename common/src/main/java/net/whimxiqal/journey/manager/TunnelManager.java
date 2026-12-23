@@ -28,6 +28,8 @@ import java.util.List;
 import net.whimxiqal.journey.JourneyAgent;
 import net.whimxiqal.journey.Tunnel;
 import net.whimxiqal.journey.TunnelSupplier;
+import net.whimxiqal.journey.navigation.NetherTunnel;
+import net.whimxiqal.journey.navigation.SceneTunnel;
 
 public class TunnelManager {
 
@@ -39,12 +41,20 @@ public class TunnelManager {
 
   public List<Tunnel> tunnels(JourneyAgent agent) {
     List<Tunnel> tunnels = new LinkedList<>();
+    List<SceneTunnel> scenes = new LinkedList<>();
     for (TunnelSupplier supplier : tunnelSuppliers) {
       for (Tunnel tunnel : supplier.tunnels(agent)) {
+        // An unauthorized player must not be routed into a restricted scene via a raw half-link.
+        if (tunnel instanceof SceneTunnel scene) {
+          scenes.add(scene);
+        }
         if (agent == null || tunnel.permission().stream().allMatch(agent::hasPermission)) {
           tunnels.add(tunnel);
         }
       }
+    }
+    if (!scenes.isEmpty()) {
+      tunnels.removeIf(t -> t instanceof NetherTunnel recorded && scenes.stream().anyMatch(s -> s.replaces(recorded)));
     }
     return tunnels;
   }

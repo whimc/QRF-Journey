@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -39,14 +40,44 @@ import net.whimxiqal.journey.Tunnel;
 import net.whimxiqal.journey.TunnelSupplier;
 import net.whimxiqal.journey.bukkit.util.BukkitUtil;
 import net.whimxiqal.journey.navigation.NetherTunnel;
+import net.whimxiqal.journey.navigation.SceneTunnel;
+import net.whimxiqal.journey.search.RegionGoal;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /** Operator-verified, one-way transfers. The actual portal plugin handles travel. */
-record BukkitTransitLinks(List<Link> links) implements TunnelSupplier {
-  private static final Set<String> KEYS = Set.of("enabled", "from", "to", "permission", "prompt");
+record BukkitTransitLinks(List<Link> links, Logger logger) implements TunnelSupplier {
+  private static final Set<String> KEYS = Set.of("enabled", "from", "to", "permission", "prompt", "scene");
+
+  private static UUID worldId(String id) {
+    UUID world = UUID.fromString(id);
+    if (!world.toString().equalsIgnoreCase(id)) {
+      throw new IllegalArgumentException("expected a full world UUID");
+    }
+    return world;
+  }
+
+  record Scene(UUID world, String region) {
+    static Scene parse(Object value) {
+      if (!(value instanceof List<?> tuple) || tuple.size() != 2
+          || !(tuple.get(0) instanceof String id) || !(tuple.get(1) instanceof String name) || name.isBlank()) {
+        throw new IllegalArgumentException("expected scene [world UUID, WorldGuard region ID]");
+      }
+      return new Scene(worldId(id), name);
+    }
+
+    RegionGoal resolve() {
+      var loaded = Bukkit.getWorld(world);
+      if (loaded == null || !Bukkit.getPluginManager().isPluginEnabled("WorldGuard")) {
+        throw new IllegalArgumentException("scene requires its world and WorldGuard to be loaded");
+      }
+      var shapes = new ArrayList<RegionGoal.Shape>();
+      WorldGuardRegionSource.snapshot(loaded, List.of(region), shapes);
+      return new RegionGoal(BukkitUtil.getDomain(loaded), shapes);
+    }
+  }
 
   record Endpoint(UUID world, int x, int y, int z) {
     static Endpoint parse(Object value) {
@@ -55,11 +86,7 @@ record BukkitTransitLinks(List<Link> links) implements TunnelSupplier {
           || !(tuple.get(2) instanceof Integer y) || !(tuple.get(3) instanceof Integer z)) {
         throw new IllegalArgumentException("expected [world UUID, x, y, z] with integer coordinates");
       }
-      UUID world = UUID.fromString(id);
-      if (!world.toString().equalsIgnoreCase(id)) {
-        throw new IllegalArgumentException("expected a full world UUID");
-      }
-      return new Endpoint(world, x, y, z);
+      return new Endpoint(worldId(id), x, y, z);
     }
 
     Cell resolve() {
@@ -71,12 +98,12 @@ record BukkitTransitLinks(List<Link> links) implements TunnelSupplier {
     }
   }
 
-  record Link(Endpoint from, Endpoint to, String permission, String prompt) {}
+  record Link(Endpoint from, Endpoint to, Scene scene, String permission, String prompt) {}
 
   static BukkitTransitLinks load(Path folder, Logger logger) {
     Path file = folder.resolve("transit-links.yml");
     if (!Files.isRegularFile(file)) {
-      return new BukkitTransitLinks(List.of());
+      return new BukkitTransitLinks(List.of(), logger);
     }
     List<Link> enabled = new ArrayList<>();
     try {
@@ -100,16 +127,17 @@ record BukkitTransitLinks(List<Link> links) implements TunnelSupplier {
           if (from.equals(to)) {
             throw new IllegalArgumentException("the approach and landing are identical");
           }
-          enabled.add(new Link(from, to, optionalText(entry, "permission"), optionalText(entry, "prompt")));
+          Scene scene = entry.contains("scene") ? Scene.parse(entry.get("scene")) : null;
+          enabled.add(new Link(from, to, scene, optionalText(entry, "permission"), optionalText(entry, "prompt")));
         } catch (IllegalArgumentException e) {
           logger.warning("Ignoring transit link " + id + " (" + e.getMessage() + ")");
         }
       }
     } catch (IOException | InvalidConfigurationException e) {
       logger.warning("Ignoring transit-links.yml (" + e.getMessage() + ")");
-      return new BukkitTransitLinks(List.of());
+      return new BukkitTransitLinks(List.of(), logger);
     }
-    return new BukkitTransitLinks(List.copyOf(enabled));
+    return new BukkitTransitLinks(List.copyOf(enabled), logger);
   }
 
   private static String optionalText(ConfigurationSection entry, String key) {
@@ -124,12 +152,14 @@ record BukkitTransitLinks(List<Link> links) implements TunnelSupplier {
 
   @Override
   public List<Tunnel> tunnels(JourneyAgent agent) {
-    return tunnels(agent, Endpoint::resolve);
+    return tunnels(agent, Endpoint::resolve, Scene::resolve);
   }
 
   // Resolve anew for each request so unloaded worlds disappear without activating or generating them.
-  List<Tunnel> tunnels(JourneyAgent agent, Function<Endpoint, Cell> resolve) {
+  List<Tunnel> tunnels(JourneyAgent agent, Function<Endpoint, Cell> resolve, Function<Scene, RegionGoal> snapshot) {
     List<Tunnel> tunnels = new ArrayList<>();
+    // Several directions can share one shaft. Take one immutable snapshot per request.
+    var scenes = new HashMap<Scene, RegionGoal>();
     for (Link link : links) {
       Cell from = resolve.apply(link.from());
       Cell to = resolve.apply(link.to());
@@ -144,7 +174,16 @@ record BukkitTransitLinks(List<Link> links) implements TunnelSupplier {
       if (link.prompt() != null && agent != null) {
         tunnel.prompt(() -> agent.audience().sendMessage(Component.text(link.prompt())));
       }
-      tunnels.add(tunnel.build());
+      if (link.scene() == null) {
+        tunnels.add(tunnel.build());
+      } else {
+        try {
+          RegionGoal scene = scenes.computeIfAbsent(link.scene(), snapshot);
+          tunnels.add(new SceneTunnel(tunnel.build(), scene));
+        } catch (RuntimeException | LinkageError e) {
+          logger.warning("Skipping transit through " + link.scene().region() + " (" + e.getMessage() + ")");
+        }
+      }
     }
     return tunnels;
   }

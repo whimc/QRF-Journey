@@ -26,6 +26,7 @@ public class NavigationSession implements NavigationProgress {
   private NavigationStep currentNavigationStep;
   private int currentStepIndex = 0;
   private int nextTunnel;
+  private boolean inScene;
   private double currentStepProgress = 0;
 
   public NavigationSession(JourneyAgent agent, List<? extends SearchStep> steps, NavigatorOptionValues optionValues) {
@@ -81,7 +82,23 @@ public class NavigationSession implements NavigationProgress {
     steps.get(index).prompt();
   }
 
+  boolean inScene() {
+    return inScene;
+  }
+
   public boolean visit(Cell location) {
+    if (nextTunnel < steps.size() && steps.get(nextTunnel) instanceof TunnelStep tunnel
+        && tunnel.inScene(location)) {
+      // The first teleport can remain in the origin world. Do not project a jump down
+      // the shaft onto the approach, repeat the entry prompt or complete a broad goal.
+      inScene = true;
+      return false;
+    }
+    boolean atLanding = nextTunnel < steps.size() && landed(location);
+    if (inScene && !atLanding) {
+      return false;
+    }
+    inScene = false;
     if (region != null ? region.contains(location)
         : destination().domain() == location.domain()
             && destination().distanceToSquared(location) < DISTANCE_REQUIRED_TO_COMPLETE_SQUARED) {
@@ -91,7 +108,7 @@ public class NavigationSession implements NavigationProgress {
     }
 
     // A teleport can fire before the final approach block was ever sampled.
-    if (nextTunnel < steps.size() && landed(location)) {
+    if (atLanding) {
       if (nextTunnel == steps.size() - 1) {
         return false; // Still outside the final arrival area.
       }

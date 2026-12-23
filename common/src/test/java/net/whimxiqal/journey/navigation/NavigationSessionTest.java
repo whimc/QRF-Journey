@@ -84,6 +84,50 @@ class NavigationSessionTest {
   }
 
   @Test
+  void twoMoonsPausesOnSameWorldPlatformAndResumesOnlyAtLowTide() {
+    Cell entrance = new Cell(85, 65, 10, 1);
+    Cell landing = new Cell(109, 65, 23, 2);
+    var shaft = new RegionGoal(1, List.of(new RegionGoal.Cuboid(-446, 63, 125, -442, 229, 131)));
+    var transfer = new SceneTunnel(Tunnel.builder(entrance, landing).prompt(prompts::incrementAndGet).build(), shaft);
+    var navigation = session(List.of(new Step(entrance.atOffset(-1, 0, 0), 0, ModeType.NONE),
+        new Step(entrance, 1, ModeType.WALK), Path.fromTunnel(transfer).getSteps().getFirst(),
+        new Step(landing.atOffset(1, 0, 0), 1, ModeType.WALK),
+        new Step(landing.atOffset(8, 0, 0), 7, ModeType.WALK)), null);
+    assertFalse(navigation.visit(entrance));
+    assertEquals(1, prompts.get());
+    for (int y : List.of(225, 225, 198, 142, 68)) {
+      assertFalse(navigation.visit(new Cell(-444, y, 128, 1)));
+      assertTrue(navigation.inScene());
+      assertEquals(2, navigation.currentStepIndex());
+    }
+    assertFalse(navigation.visit(new Cell(109, 65, 23, 1))); // same coordinates in high tide
+    assertTrue(navigation.inScene());
+    assertFalse(navigation.visit(landing));
+    assertFalse(navigation.inScene());
+    assertEquals(3, navigation.currentStepIndex());
+    assertEquals(1, prompts.get());
+    assertTrue(navigation.visit(landing.atOffset(8, 0, 0)));
+  }
+
+  @Test
+  void tiltedMeltingShaftDoesNotCompleteAVisitToTheDestinationWorld() {
+    Cell frozen = new Cell(189, 83, 179, 1);
+    Cell exit = new Cell(413, 69, -505, 2);
+    var shaft = new RegionGoal(2, List.of(new RegionGoal.Cuboid(-1011, -49, 432, -1007, 310, 436)));
+    var broadGoal = new RegionGoal(2, List.of(new RegionGoal.Cuboid(-1100, -60, -600, 500, 315, 500)));
+    var transfer = new SceneTunnel(Tunnel.builder(frozen, exit).prompt(prompts::incrementAndGet).build(), shaft);
+    var navigation = session(List.of(new Step(frozen, 0, ModeType.NONE),
+        Path.fromTunnel(transfer).getSteps().getFirst()), broadGoal);
+    // The first move we saw was already in the destination world, on the jump platform.
+    assertFalse(navigation.visit(new Cell(-1009, 84, 434, 2)));
+    assertFalse(navigation.visit(new Cell(-1009, -36, 434, 2)));
+    assertTrue(navigation.inScene());
+    assertEquals(0, prompts.get());
+    assertTrue(navigation.visit(exit));
+    assertFalse(navigation.inScene());
+  }
+
+  @Test
   void sameWorldTransportWaitsForConfirmedLandingAndPromptsOnlyOnce() {
     var landing = new Cell(30, 80, 30, 0);
     var navigation = portal(landing);
