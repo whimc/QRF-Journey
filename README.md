@@ -4,9 +4,9 @@
 
 [Stable release](https://github.com/whimc/QRF-Journey/releases/latest) · [WHIMC preview](https://github.com/whimc/QRF-Journey/releases/tag/v1.5.0-preview.2) · [Server setup](#server-setup) · [How routes work](#how-routes-work)
 
-![Illustration of an explorer following a purple particle trail across a footbridge to a greenhouse](docs/images/greenhouse-trail.webp)
+![Two purple trails lead to the same greenhouse. Player 1 crosses a bridge and Player 2 goes around a grove.](docs/images/trail.svg)
 
-*Illustration of the default purple trail. The server controls its color and particles.*
+*The map shows both trails. In game, each player sees only their own.*
 
 ## Your first trip
 
@@ -95,3 +95,5 @@ bash gradlew test :bukkit:shadowJar
 [Release process](https://github.com/whimc/QRF-Journey/blob/QRF-WHIMC-update/docs/releases.md) · [Plugin API](https://github.com/whimc/QRF-Journey/blob/QRF-WHIMC-update/api/src/main/java/net/whimxiqal/journey/JourneyApi.java) · [Contributing](CONTRIBUTING.md)
 
 [WHIMC](https://github.com/whimc) maintains this fork of [Journey by whimxiqal](https://github.com/whimxiqal/journey) under the [MIT license](LICENSE.txt).
+
+[Cobblestone](https://github.com/CobblestoneMC/cobblestone) is the successor to the original Journey project.
