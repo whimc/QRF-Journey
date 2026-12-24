@@ -2,7 +2,7 @@
 
 **Journey guides Minecraft players with a trail of particles.** Two campers can choose the same greenhouse from opposite sides of a world, and each sees a route from their own starting point. The plugin runs on the Paper server.
 
-[Stable release](https://github.com/whimc/QRF-Journey/releases/latest) · [WHIMC preview](https://github.com/whimc/QRF-Journey/releases/tag/v1.5.0-preview.2) · [Server setup](#server-setup) · [How routes work](#how-routes-work)
+[Download Journey for Paper 26.2](https://github.com/whimc/QRF-Journey/releases/latest) · [Server setup](#server-setup) · [How routes work](#how-routes-work)
 
 ![Two purple trails lead to the same greenhouse. Player 1 crosses a bridge and Player 2 goes around a grove.](docs/images/trail.svg)
 
@@ -29,13 +29,15 @@ Depending on your permissions, the menu can also guide you to other worlds, onli
 
 ## Server setup
 
-**Choose a build.** The [stable release](https://github.com/whimc/QRF-Journey/releases/latest) supports point-to-point navigation. To try the WHIMC features below, use [1.5.0-preview.2](https://github.com/whimc/QRF-Journey/releases/tag/v1.5.0-preview.2) on a test server running **Paper 26.2 and Java 25**. The preview is built from [`QRF-WHIMC-update`](https://github.com/whimc/QRF-Journey/tree/QRF-WHIMC-update). The default branch, `main`, contains the older plugin.
+Download the `.jar` under **Assets** on the [latest WHIMC release](https://github.com/whimc/QRF-Journey/releases/latest). Journey 1.5.0 targets **Paper 26.2 and Java 25**. Builds come from [`QRF-WHIMC-update`](https://github.com/whimc/QRF-Journey/tree/QRF-WHIMC-update). The default branch, `main`, contains the older plugin.
+
+Before camp, test a route with participant permissions on a staging server. Check each configured portal and landing.
 
 1. Stop the server and back up existing Journey data. Keep only one `Journey-Bukkit-*.jar` in `plugins/` and restart. Players need no client mod.
 2. Give players `journey.path.gui`, `journey.path.server` and `journey.cancel`. For personal bookmarks, add `journey.edit.personal` and `journey.path.personal`. Reserve `journey.edit.server` for staff.
 3. Stand on a walkable block inside a greenhouse. As staff, run `/journey server setwaypoint poi-greenhouse`. From a different location, try `/journey server waypoint poi-greenhouse` with player permissions.
 
-The preview lets you give a waypoint a friendly menu label while keeping a short ID for commands and integrations. For example, `/journey server setwaypoint camp "Camp Meeting Point"` saves `camp` at your feet.
+You can give a waypoint a friendly menu label while keeping a short ID for commands and integrations. For example, `/journey server setwaypoint camp "Camp Meeting Point"` saves `camp` at your feet.
 
 Journey stores waypoints in SQLite by default. Use [`plugins/Journey/config.yml`](https://github.com/whimc/QRF-Journey/blob/QRF-WHIMC-update/common/src/main/resources/config.yml) to switch to MySQL or change trail width, density and appearance. See the [permission list](https://github.com/whimc/QRF-Journey/blob/QRF-WHIMC-update/common/src/main/java/net/whimxiqal/journey/util/Permission.java) for other commands.
 
@@ -43,7 +45,7 @@ Journey stores waypoints in SQLite by default. Use [`plugins/Journey/config.yml`
 
 ![Two greenhouse floor plans. A point route leads to a flag by the far planting bed. A region route ends just inside the door.](docs/images/arrival.svg)
 
-**Use a point** for a sample station or meeting spot. **Use a region** in the WHIMC preview for a room, habitat or stretch of coastline. The same waypoint ID can lead to either. If the player starts inside the region, the trip is already complete.
+**Use a point** for a sample station or meeting spot. **Use a region** for a room, habitat or stretch of coastline. The same waypoint ID can lead to either. If the player starts inside the region, the trip is already complete.
 
 To change the example from a point to a region, map `poi-greenhouse` in `plugins/Journey/region-goals.yml` to the greenhouse interior. Use a WorldGuard cuboid or polygon, or define boxes directly without WorldGuard. Include the correct floor and check the roof and neighboring rooms. WorldGuard regions never become public destinations automatically.
 
@@ -53,7 +55,7 @@ To change the example from a point to a region, map `poi-greenhouse` in `plugins
 
 For a trip across worlds, Journey first chooses a sequence of portals. It then looks for a walkable path between each pair of stops. A trip within one world can go directly to the destination.
 
-- **Repeated walks.** Journey can reuse cached paths. For a popular destination on a mostly static map, the preview can also store the next step from many starting blocks. Journey checks those steps against the terrain and searches again if the way is blocked.
+- **Repeated walks.** Journey can reuse cached paths. For a popular destination on a mostly static map, Journey can also store the next step from many starting blocks. Journey checks those steps against the terrain and searches again if the way is blocked.
 - **Across worlds.** Journey guides players to a portal. The server handles the transfer. Guidance continues from the other side when the route has more ground to cover.
 
 [Pathfinding illustrated](https://github.com/whimc/QRF-Journey/blob/QRF-WHIMC-update/docs/pathing-algorithm.md) · [Build reusable walking routes](https://github.com/whimc/QRF-Journey/blob/QRF-WHIMC-update/scripts/walk_fields.md)
