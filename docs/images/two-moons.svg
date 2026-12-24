@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="350" viewBox="0 0 1080 350" role="img" aria-labelledby="title desc">
+  <title id="title">Journey through the Two Moons time tunnel</title>
+  <desc id="desc">At high tide a purple trail leads across the dock to a portal. The player falls through a shaft with glowing rings, without any trail. A new trail starts at the low-tide exit, where more of the pier is visible.</desc>
+  <defs>
+    <linearGradient id="night" x2="0" y2="100%">
+      <stop stop-color="#152651"/><stop offset="1" stop-color="#9269a1"/>
+    </linearGradient>
+    <linearGradient id="morning" x2="0" y2="100%">
+      <stop stop-color="#406aab"/><stop offset="1" stop-color="#ffbf82"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="100%">
+      <stop stop-color="#2a8fa8"/><stop offset="1" stop-color="#133459"/>
+    </linearGradient>
+    <linearGradient id="shaft">
+      <stop stop-color="#423271"/><stop offset=".5" stop-color="#161635"/><stop offset="1" stop-color="#423271"/>
+    </linearGradient>
+    <pattern id="waves" width="96" height="26" patternUnits="userSpaceOnUse">
+      <path stroke="#70d0d5" opacity=".6" stroke-width="3" d="M5 6h27m16 11h16m8 0h6"/>
+    </pattern>
+    <pattern id="deck" width="24" height="20" patternUnits="userSpaceOnUse">
+      <path fill="#a96744" d="M0 0h24v20H0z"/>
+      <path fill="#623e37" d="M0 0h3v20H0z"/>
+      <path fill="#ffc788" d="M0 0h22v6H0z"/>
+    </pattern>
+    <g id="pier">
+      <path fill="#22395a" d="M0 128h28v-17h35V93h20V81h12v12h11v14h17v21h29v-12h21V99h12V89h9v10h9v19h19v12h28v-19h21V90h13v13h10v13h26v49H0z"/>
+      <path fill="#1d5372" d="M0 146h320v84H0z"/>
+      <path fill="#705049" d="M33 153h19v77H33zM146 153h19v77h-19zM267 153h19v77h-19z"/>
+      <path stroke="#342943" stroke-width="7" d="M47 159l50 50m62-50-50 50m52-50 50 50m62-50-50 50"/>
+      <path fill="#fac18b" d="M146 166h12v5h-12zm0 13h12v5h-12zm0 13h12v5h-12zm0 13h12v5h-12z"/>
+      <path fill="url(#deck)" d="M0 140h320v20H0z"/>
+      <path fill="#543952" d="M0 158h320v5H0z"/>
+    </g>
+    <g id="gate">
+      <path fill="#241843" d="M0 140V56h54v84z"/>
+      <path fill="#8555c6" d="M5 140V62h44v78z"/>
+      <path fill="#573795" d="M11 140V68h32v72z"/>
+      <path fill="#c898fa" d="M7 72h5v14H7zm27 41h6v6h-6zM18 90h6v5h-6z"/>
+      <path fill="#c9e1ef" d="M0 56h54v9H0zM0 71h8v69H0zM46 71h8v69h-8z"/>
+      <path fill="#ffb45a" d="M0 51h54v6H0zM0 121h8v7H0zM46 121h8v7h-8z"/>
+    </g>
+    <g id="trail" stroke-linecap="round" fill="none">
+      <path d="M16 129h215" stroke="#ca61ff" stroke-width="20" opacity=".23"/>
+      <path d="M16 129h215" stroke="#f298ff" stroke-width="8" stroke-dasharray="0 18"/>
+      <path d="M97 119l10 10-10 10m62-20 10 10-10 10" stroke="#fff" stroke-width="4"/>
+    </g>
+    <g id="ring" fill="none">
+      <ellipse rx="99" ry="19" stroke="#9e6dff" stroke-width="11" opacity=".25"/>
+      <ellipse rx="99" ry="19" stroke="#a994fe" stroke-width="3"/>
+      <path stroke="#ffdc88" stroke-width="5" d="M-95 6q7 5 19 6m152 0q12-1 19-6"/>
+    </g>
+  </defs>
+  <rect width="1080" height="350" rx="18" fill="#101b31"/>
+  <g font-family="system-ui, sans-serif" fill="#f8fafc" font-size="27" font-weight="700" text-anchor="middle">
+    <text x="180" y="43">High tide</text>
+    <text x="540" y="43">Time tunnel</text>
+    <text x="900" y="43">Low tide</text>
+  </g>
+  <g transform="translate(20 60)">
+    <rect width="320" height="230" fill="url(#night)"/>
+    <circle cx="54" cy="41" r="19" fill="#fff0cf"/>
+    <circle cx="103" cy="26" r="9" fill="#c8e3ff"/>
+    <path fill="#ffedc8" d="M11 16h4v4h-4zM143 41h4v4h-4zM199 18h4v4h-4zM89 71h4v4h-4zM278 29h4v4h-4zM180 67h4v4h-4z"/>
+    <use xlink:href="#pier"/>
+    <use xlink:href="#gate" x="238"/>
+    <use xlink:href="#trail"/>
+    <path fill="url(#sea)" d="M0 170h320v60H0z"/>
+    <path fill="url(#waves)" d="M0 170h320v60H0z"/>
+    <path stroke="#8ce2de" stroke-width="3" d="M0 170h320"/>
+  </g>
+  <g transform="translate(380 60)">
+    <rect width="320" height="230" fill="#1e2747"/>
+    <path fill="url(#shaft)" d="M44 0h232v230H44z"/>
+    <path d="M39 0v230M281 0v230" stroke="#7c72b5" stroke-width="8" stroke-dasharray="26 6"/>
+    <path d="M15 0v230M305 0v230" stroke="#427794" stroke-width="5" stroke-dasharray="12 20"/>
+    <g transform="translate(160 0)">
+      <use xlink:href="#ring" y="27"/>
+      <use xlink:href="#ring" y="86"/>
+      <use xlink:href="#ring" y="144"/>
+      <use xlink:href="#ring" y="202"/>
+      <path d="M-34 34v40M-46 54v25M34 40v27M49 80v25" stroke="#84d5ef" stroke-width="3" stroke-linecap="round"/>
+      <g transform="translate(0 105) rotate(9)" stroke="#1c2042" stroke-width="2">
+        <path fill="#ffbf56" d="M-20-11h39v30h-39z"/>
+        <path fill="#d8eafc" d="M-12 14h10v22h-10zM2 14h10v22H2z"/>
+        <path fill="#e2ebff" d="M-14-11h28v28h-28zM-26-19h11V8h-11zM15-19h11V8H15z"/>
+        <path fill="#ffaf52" stroke="none" d="M-12-1h24v5h-24zM-25-13h9v6h-9zM16-13h9v6h-9z"/>
+        <path fill="#f9f7ed" d="M-17-42h34v32h-34z"/>
+        <path fill="#283659" d="M-12-35h24v15h-24z"/>
+        <path stroke="#70d8e9" stroke-width="3" d="M-8-31h10"/>
+      </g>
+      <path d="M-12 158l12 10 12-10m-24 19 12 10 12-10" stroke="#fff5d8" fill="none" stroke-width="4"/>
+    </g>
+  </g>
+  <g transform="translate(740 60)">
+    <rect width="320" height="230" fill="url(#morning)"/>
+    <circle cx="242" cy="67" r="23" fill="#ffe4a0"/>
+    <path d="M108 30h48m-70 9h53M170 67h36m-60 9h44" stroke="#ffeddb" opacity=".55" stroke-width="5"/>
+    <use xlink:href="#pier"/>
+    <use xlink:href="#gate" x="28"/>
+    <use xlink:href="#trail" x="72"/>
+    <path fill="url(#sea)" d="M0 209h320v21H0z"/>
+    <path fill="url(#waves)" d="M0 209h320v21H0z"/>
+    <path stroke="#8ce2de" stroke-width="3" d="M0 209h320"/>
+  </g>
+  <path d="M350 162l9 12-9 12m360-24 9 12-9 12" stroke="#ecc6ff" stroke-width="5" fill="none"/>
+  <g font-family="system-ui, sans-serif" fill="#deebfa" text-anchor="middle" font-size="23">
+    <text x="180" y="328">Walk to the portal</text>
+    <text x="540" y="328">Trail pauses</text>
+    <text x="900" y="328">Trail resumes</text>
+  </g>
+</svg>

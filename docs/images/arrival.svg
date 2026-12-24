@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 354" width="1080" height="354" role="img" aria-labelledby="title desc">
+  <title id="title">Two ways to arrive at a greenhouse</title>
+  <desc id="desc">The same starting spot and greenhouse shown from above. On the left the trail goes through the door and up to a gold flag inside. On the right the trail ends just past the doorway inside the shaded arrival area.</desc>
+  <defs>
+    <pattern id="tiles" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path fill="#304258" d="M0 0h24v24H0z"/>
+      <path fill="none" stroke="#3d5265" stroke-width="1.5" d="M24 0H0v24"/>
+    </pattern>
+    <pattern id="glass" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path fill="#b7dce4" d="M0 0h32v32H0z"/>
+      <path fill="#76a6b7" d="M0 0h4v32H0z"/>
+      <path fill="#e0f6fb" d="M7 0h5v32H7z"/>
+    </pattern>
+    <pattern id="plants" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path fill="#183c3f" d="M0 0h32v32H0z"/>
+      <path fill="#308064" d="M5 6h21v20H5z"/>
+      <path fill="#74bc78" d="M5 6h12v7H5zM17 13h9v7h-9z"/>
+      <path fill="#c0de75" d="M12 13h5v6h-5z"/>
+      <path fill="#4d9d59" d="M5 20h12v6H5z"/>
+    </pattern>
+    <path id="bed" fill="url(#plants)" stroke="#ab7751" stroke-width="5" d="M0 0h224v32H0z"/>
+    <g id="map">
+      <path fill="#16253c" d="M0 0h500v230H0z"/>
+      <path fill="#20334a" d="M0 0h103v36h-6v17H67v18H0zM0 163h42v19h38v48H0zM473 197h27v33h-27z"/>
+      <path fill="#33465b" d="M0 90h198v56H0z"/>
+      <path fill="#46586b" d="M0 90h198v4H0zM0 142h198v4H0z"/>
+      <path fill="#0e1a2b" d="M130 16h338v206H130z"/>
+      <path fill="url(#tiles)" d="M136 16h320v192H136z"/>
+      <path fill="none" stroke="url(#glass)" stroke-width="12" d="M136 88V16h320v192H136v-60"/>
+      <path fill="#5e90a2" d="M130 10h12v78h-12zM130 148h12v62h-12zM450 12h12v198h-12z"/>
+      <path fill="#dfedf3" d="M126 6h20v20h-20zM446 6h20v20h-20zM126 198h20v20h-20zM446 198h20v20h-20z"/>
+      <path fill="#f6a460" d="M126 78h20v12h-20zM126 146h20v12h-20z"/>
+      <use xlink:href="#bed" x="184" y="40"/>
+      <use xlink:href="#bed" x="184" y="156"/>
+      <path fill="#3f816b" d="M23 15h19v19H23zM54 34h10v10H54zM86 60h8v8h-8zM21 185h14v14H21zM65 207h8v8h-8z"/>
+      <path fill="#75b38e" d="M23 15h10v10H23zM31 29h7v7h-7zM27 189h8v7h-8z"/>
+      <circle cx="35" cy="118" r="15" fill="#edf7ff" stroke="#0c1931" stroke-width="4"/>
+      <path fill="#542c92" d="M30 110l13 8-13 8z"/>
+    </g>
+    <g id="approach" fill="none" stroke-linecap="round">
+      <path d="M62 118h100" stroke="#b059ed" stroke-width="19" opacity=".20"/>
+      <path d="M62 118h100" stroke="#eda1ff" stroke-width="9" stroke-dasharray="0 20"/>
+    </g>
+    <g id="end">
+      <path fill="#24153c" stroke="#e7a1ff" stroke-width="4" d="M0-14 14 0 0 14-14 0z"/>
+      <circle r="5" fill="#fff"/>
+    </g>
+  </defs>
+  <rect width="1080" height="354" rx="18" fill="#101b31"/>
+  <path d="M540 24v306" stroke="#39506a" stroke-width="2"/>
+  <g font-family="system-ui, sans-serif" fill="#f8fafc" font-size="28" font-weight="700" text-anchor="middle">
+    <text x="270" y="44">Point</text>
+    <text x="810" y="44">Region</text>
+  </g>
+  <g transform="translate(20 62)">
+    <use xlink:href="#map"/>
+    <use xlink:href="#approach"/>
+    <path d="M182 118h200" stroke="#c35fff" stroke-width="19" stroke-linecap="round" opacity=".22"/>
+    <path d="M182 118h200" stroke="#eda1ff" stroke-width="9" stroke-linecap="round" stroke-dasharray="0 20"/>
+    <path d="M382 116V65" stroke="#fff3bf" stroke-width="5"/>
+    <path d="M383 64h35l-9 12 9 12h-35z" fill="#ffcf62" stroke="#674120" stroke-width="2"/>
+    <use xlink:href="#end" x="382" y="118"/>
+  </g>
+  <g transform="translate(560 62)">
+    <use xlink:href="#map"/>
+    <rect x="154" y="32" width="284" height="162" rx="4" stroke="#78f4cb" stroke-dasharray="11 6" stroke-width="4" fill="#37e8b1" fill-opacity=".20"/>
+    <use xlink:href="#approach"/>
+    <use xlink:href="#end" x="176" y="118"/>
+  </g>
+  <g font-family="system-ui, sans-serif" font-size="23" text-anchor="middle" fill="#deebfa">
+    <text x="270" y="329">Get close to the saved spot.</text>
+    <text x="810" y="329">Step inside the marked area.</text>
+  </g>
+</svg>
