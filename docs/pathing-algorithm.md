@@ -1,6 +1,6 @@
 # How Journey finds a path
 
-This describes the WHIMC preview. A destination can be a waypoint, player, cell or explicitly configured region. A player already inside a mapped region finishes immediately. A covered start can follow a validated [precomputed walking field](region-navigation.md) before the route graph is built.
+In Journey 1.5.0, a destination can be a waypoint, player, cell or explicitly configured region. A player already inside a mapped region finishes immediately. A covered start can follow a validated [precomputed walking field](region-navigation.md) before the route graph is built.
 
 A search can fail even when a human could walk there. The usual causes are the time limit, the visited-block limit, missing portal links, and terrain the movement rules refuse to cross.
 
