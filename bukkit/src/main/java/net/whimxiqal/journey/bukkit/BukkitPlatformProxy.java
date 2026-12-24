@@ -38,6 +38,7 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.whimxiqal.journey.Cell;
 import net.whimxiqal.journey.InternalJourneyPlayer;
+import net.whimxiqal.journey.Journey;
 import net.whimxiqal.journey.JourneyAgent;
 import net.whimxiqal.journey.JourneyPlayer;
 import net.whimxiqal.journey.bukkit.chunk.BukkitSessionJourneyBlock;
@@ -47,9 +48,11 @@ import net.whimxiqal.journey.bukkit.util.BukkitUtil;
 import net.whimxiqal.journey.chunk.ChunkId;
 import net.whimxiqal.journey.math.Vector;
 import net.whimxiqal.journey.navigation.PlatformProxy;
+import net.whimxiqal.journey.proxy.AirJourneyBlock;
 import net.whimxiqal.journey.proxy.JourneyBlock;
 import net.whimxiqal.journey.proxy.JourneyChunk;
 import net.whimxiqal.journey.proxy.UnavailableJourneyChunk;
+import net.whimxiqal.journey.search.DestinationGoalSearchSession;
 import net.whimxiqal.journey.search.SearchSession;
 import net.whimxiqal.journey.search.flag.FlagSet;
 import net.whimxiqal.journey.util.BStatsUtil;
@@ -69,28 +72,38 @@ public class BukkitPlatformProxy implements PlatformProxy {
   private final BlockData animationBlockData = Material.WHITE_STAINED_GLASS.createBlockData();
 
   private final Metrics metrics;
+  private final BukkitRegionGoals regionGoals;
   private List<String> cachedParticleTypeList;
   private Map<String, Particle> cachedParticleTypeMap;
 
   public BukkitPlatformProxy() {
     metrics = new Metrics(JourneyBukkit.get(), BStatsUtil.BSTATS_ID);
+    regionGoals = new BukkitRegionGoals(JourneyBukkit.get().getDataFolder().toPath(), JourneyBukkit.get().getLogger());
   }
 
   @Override
   public CompletableFuture<JourneyChunk> toChunk(ChunkId chunkId, boolean generate) {
     World world = BukkitUtil.getWorld(chunkId.domain());
     return world.getChunkAtAsync(chunkId.x(), chunkId.z(), generate).thenApply(chunk -> {
+      int minY = world.getMinHeight();
+      int maxY = world.getMaxHeight();
       if (chunk == null) {
-        return new UnavailableJourneyChunk(chunkId);
+        return new UnavailableJourneyChunk(chunkId, minY, maxY);
       } else {
-        return new BukkitSessionJourneyChunk(chunk.getChunkSnapshot(), world.getUID());
+        return new BukkitSessionJourneyChunk(chunkId, chunk.getChunkSnapshot(), minY, maxY);
       }
     });
   }
 
   @Override
   public JourneyBlock toBlock(Cell cell) {
-    return new BukkitSessionJourneyBlock(cell, BukkitUtil.getBlock(cell), BukkitUtil.getBlock(cell.atOffset(0, -1, 0)), new FlagSet());
+    World world = BukkitUtil.getWorld(cell);
+    int minY = world.getMinHeight();
+    if (cell.blockY() < minY || cell.blockY() >= world.getMaxHeight()) {
+      return new AirJourneyBlock(cell);
+    }
+    return new BukkitSessionJourneyBlock(cell, BukkitUtil.getBlock(cell),
+        cell.blockY() == minY ? null : BukkitUtil.getBlock(cell.atOffset(0, -1, 0)), new FlagSet());
   }
 
   @Override
@@ -141,7 +154,16 @@ public class BukkitPlatformProxy implements PlatformProxy {
 
   @Override
   public void prepareDestinationSearchSession(SearchSession searchSession, JourneyAgent agent, FlagSet flags, Cell destination) {
-    // no op
+    if (searchSession instanceof DestinationGoalSearchSession session && session.publicWaypointId() != null) {
+      var mapping = regionGoals.resolve(session.publicWaypointId(), destination.domain(),
+          Journey.get().domainManager().domainId(destination.domain()));
+      if (mapping.goal() != null) {
+        session.setRegionGoal(mapping.goal());
+      }
+      if (mapping.field() != null) {
+        session.setRouteField(mapping.field());
+      }
+    }
   }
 
   @Override

@@ -128,12 +128,11 @@ public abstract class WeightedGraph<N, E> {
           continue;
         }
         // the outlet constructs with max double distance, aka, infinite distance
-        if (outlet.getKey().getDistance() > current.getDistance() + edgeLength(outlet.getValue())) {
+        double distance = current.getDistance() + edgeLength(outlet.getValue()) + nodeWeight(outlet.getKey().getData());
+        if (outlet.getKey().getDistance() > distance) {
           // A better path for this node would be to come from current.
           toVisit.remove(outlet.getKey());  // Remove from waiting queue in case it was already queued before
-          outlet.getKey().setDistance(current.getDistance()
-              + edgeLength(outlet.getValue())
-              + nodeWeight(outlet.getKey().getData()));
+          outlet.getKey().setDistance(distance);
           outlet.getKey().setPrevious(current);
           toVisit.add(outlet.getKey());
         }

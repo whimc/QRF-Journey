@@ -34,9 +34,18 @@ public class DestinationSearchGraph extends SearchGraph {
 
   private final Cell destination;
   private final Tunnel destinationNode;
+  private final RegionGoal region;
+  private final WalkField field;
 
   public DestinationSearchGraph(GraphGoalSearchSession<DestinationSearchGraph> session, Cell origin, Cell destination) {
+    this(session, origin, destination, null, null);
+  }
+
+  DestinationSearchGraph(GraphGoalSearchSession<DestinationSearchGraph> session, Cell origin, Cell destination,
+                         @Nullable RegionGoal region, @Nullable WalkField field) {
     super(session, origin);
+    this.region = region;
+    this.field = field;
     this.destination = destination;
     this.destinationNode = Tunnel.builder(destination, destination).cost(0).build();
   }
@@ -52,7 +61,7 @@ public class DestinationSearchGraph extends SearchGraph {
    * @param modes the mode types to supposedly get from the origin to the destination
    */
   public void addPathTrialOriginToDestination(Collection<Mode> modes, boolean persistentEnds) {
-    addPathTrial(session, origin, destination, getOriginNode(), getDestinationNode(), modes, persistentEnds);
+    addFinalLeg(getOriginNode(), modes, persistentEnds);
   }
 
   /**
@@ -64,10 +73,18 @@ public class DestinationSearchGraph extends SearchGraph {
    * @param modes the mode types used to traverse the path
    */
   public void addPathTrialTunnelToDestination(Tunnel start, Collection<Mode> modes, boolean persistentDestination) {
-    addPathTrial(session,
-        start.destination(), destination,
-        start, getDestinationNode(),
-        modes, persistentDestination);
+    addFinalLeg(start, modes, persistentDestination);
+  }
+
+  private void addFinalLeg(Tunnel start, Collection<Mode> modes, boolean persistent) {
+    Cell from = start.destination();
+    if (region == null && field == null) {
+      addPathTrial(session, from, destination, start, getDestinationNode(), modes, persistent);
+    } else {
+      // The SQL cache is keyed by exact endpoints. A regional walk can stop far from its marker.
+      // Only the final leg uses the goal or field. Intermediate portal approaches stay exact.
+      addEdge(start, destinationNode, new DestinationPathTrial(session, from, destination, modes, region, field));
+    }
   }
 
   /**

@@ -59,7 +59,7 @@ public class ScopeManager {
     register(Journey.NAME, "server", Scope.builder()
         .name(Messages.GUI_SCOPE_SERVER_TITLE.resolve(Formatter.DULL, null, false))
         .destinations(player -> VirtualMap.of(
-            () -> waypointDestinations(Journey.get().cachedDataProvider().publicWaypointCache().getAll()),
+            () -> waypointDestinations(Journey.get().cachedDataProvider().publicWaypointCache().getAll(), true),
             Journey.get().cachedDataProvider().publicWaypointCache().getCount()))
         .permission(Permission.PATH_SERVER.path())
         .build());
@@ -137,9 +137,13 @@ public class ScopeManager {
   }
 
   private static Map<String, Destination> waypointDestinations(java.util.List<Waypoint> waypoints) {
+    return waypointDestinations(waypoints, false);
+  }
+
+  private static Map<String, Destination> waypointDestinations(java.util.List<Waypoint> waypoints, boolean server) {
     Map<String, Destination> destinations = new HashMap<>();
     for (Waypoint waypoint : waypoints) {
-      Destination destination = Destination.of(waypoint.location());
+      Destination destination = server ? new ServerDestination(waypoint) : Destination.of(waypoint.location());
       // Prefer machine ids in chat suggestions; display labels may contain punctuation
       // (e.g. '?') that the command parser cannot accept.
       destinations.put(waypoint.nameId(), destination);

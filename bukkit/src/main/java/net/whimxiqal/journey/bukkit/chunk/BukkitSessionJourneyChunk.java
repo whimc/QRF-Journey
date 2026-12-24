@@ -23,8 +23,6 @@
 
 package net.whimxiqal.journey.bukkit.chunk;
 
-import java.util.UUID;
-import net.whimxiqal.journey.Journey;
 import net.whimxiqal.journey.chunk.ChunkId;
 import net.whimxiqal.journey.proxy.JourneyBlock;
 import net.whimxiqal.journey.proxy.JourneyChunk;
@@ -35,13 +33,14 @@ public class BukkitSessionJourneyChunk extends JourneyChunk {
 
   private final ChunkSnapshot chunk;
 
-  public BukkitSessionJourneyChunk(ChunkSnapshot chunk, UUID worldUuid) {
-    super(new ChunkId(Journey.get().domainManager().domainIndex(worldUuid), chunk.getX(), chunk.getZ()));
+  public BukkitSessionJourneyChunk(ChunkId id, ChunkSnapshot chunk, int minY, int maxYExclusive) {
+    super(id, minY, maxYExclusive);
     this.chunk = chunk;
   }
 
   @Override
   public JourneyBlock realBlock(int x, int y, int z, FlagSet flagSet) {
-    return new BukkitSessionJourneyBlock(toCell(x, y, z), chunk.getBlockData(x, y, z), chunk.getBlockData(x, y - 1, z), flagSet);
+    return new BukkitSessionJourneyBlock(toCell(x, y, z), chunk.getBlockData(x, y, z),
+        y == minY ? null : chunk.getBlockData(x, y - 1, z), flagSet);
   }
 }

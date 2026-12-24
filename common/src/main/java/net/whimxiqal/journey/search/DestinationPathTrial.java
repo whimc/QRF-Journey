@@ -35,6 +35,7 @@ import net.whimxiqal.journey.navigation.Path;
 import net.whimxiqal.journey.search.function.EuclideanDistanceFunction;
 import net.whimxiqal.journey.search.function.PlanarOrientedDistanceFunction;
 import net.whimxiqal.journey.search.function.WeightedDistanceCostFunction;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * An extension of {@link PathTrial} where the goal of the trial is to find a path to
@@ -59,14 +60,25 @@ public class DestinationPathTrial extends PathTrial {
                               boolean saveOnComplete) {
     super(session, origin, modes,
         new WeightedDistanceCostFunction(new EuclideanDistanceFunction(), destination, COST_FUNCTION_WEIGHT),
-        (blockProvider, node) -> node.getData().location().distanceToSquared(destination)
-            <= SUFFICIENT_COMPLETION_DISTANCE_SQUARED,
+        (blockProvider, node) -> node.getData().location().equals(destination),
         length,
         path,
         state,
         fromCache,
         saveOnComplete);
     this.destination = destination;
+  }
+
+  DestinationPathTrial(SearchSession session, Cell origin, Cell marker, Collection<Mode> modes,
+                       @Nullable RegionGoal region, @Nullable WalkField field) {
+    super(session, origin, modes,
+        new WeightedDistanceCostFunction(region == null ? marker::distanceTo : region::distance, COST_FUNCTION_WEIGHT),
+        (blocks, node) -> region == null ? marker.equals(node.getData().location())
+            : region.contains(node.getData().location()),
+        region == null ? origin.distanceTo(marker) : region.distance(origin),
+        null, ResultState.IDLE, false, false);
+    this.destination = marker;
+    this.walkField = field;
   }
 
   /**

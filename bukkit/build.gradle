@@ -4,6 +4,13 @@ plugins {
 }
 
 repositories {
+    maven {
+        url 'https://maven.enginehub.org/repo/'
+        content {
+            includeGroup 'com.sk89q.worldguard'
+            includeGroup 'com.sk89q.worldedit'
+        }
+    }
     maven { url 'https://oss.sonatype.org/content/groups/public/' }
     maven { url 'https://repo.papermc.io/repository/maven-public/' }
 }
@@ -12,8 +19,14 @@ dependencies {
     implementation project(':common')
     implementation project(':bukkit-api')
 
+    // Optional region snapshots. The server provides WorldGuard and WorldEdit when installed.
+    compileOnly('com.sk89q.worldguard:worldguard-core:7.0.9') { transitive = false }
+    compileOnly('com.sk89q.worldedit:worldedit-bukkit:7.2.14') { transitive = false }
+    compileOnly('com.sk89q.worldedit:worldedit-core:7.2.14') { transitive = false }
+
     // Tests
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.3'
 
     // Annotations
     shadow 'org.jetbrains:annotations:24.1.0'

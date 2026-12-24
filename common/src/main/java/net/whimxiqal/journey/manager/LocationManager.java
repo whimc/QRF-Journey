@@ -25,22 +25,17 @@ package net.whimxiqal.journey.manager;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import net.whimxiqal.journey.Cell;
-import net.whimxiqal.journey.InternalJourneyPlayer;
 import net.whimxiqal.journey.Journey;
+import net.whimxiqal.journey.JourneyAgent;
 import net.whimxiqal.journey.chunk.BlockProvider;
 
+/** Movement events and the fallback poll both run on the server thread. */
 public class LocationManager {
-  public static final long VISITATION_TIMEOUT_MS = 10;  // Any visits with 10 ms
-  // Known player locations, updated lazily and used for updating the journey sessions
   private final Map<UUID, Cell> locations = new HashMap<>();
-  // If this contains a player uuid, then consider them at the world's surface. The boolean value is whether this is outdated info or not.
   private final Map<UUID, AtSurfaceInfo> atSurface = new HashMap<>();
-  private long lastVisitTime = 0;
-  // Task id for the task that updates players' locations
   private UUID locationUpdateTaskId;
 
   /**
@@ -50,22 +45,15 @@ public class LocationManager {
    * @param playerUuid the player's uuid
    * @param location   the player's location
    * @return true if the update succeeded, false if no change
-   * @throws ExecutionException   see {@link BlockProvider#isAtSurface}
-   * @throws InterruptedException see {@link BlockProvider#isAtSurface}
    */
-  public boolean tryUpdateLocation(UUID playerUuid, Cell location) throws ExecutionException, InterruptedException {
-    Cell currentCachedLocation = locations.get(playerUuid);
-    if (currentCachedLocation != null && currentCachedLocation.equals(location)) {
+  public boolean tryUpdateLocation(UUID playerUuid, Cell location) {
+    if (location.equals(locations.get(playerUuid))) {
       return false;
     }
 
     locations.put(playerUuid, location);
-    AtSurfaceInfo atSurfaceInfo = atSurface.get(playerUuid);
-    if (atSurfaceInfo == null) {
-      atSurface.put(playerUuid, new AtSurfaceInfo(BlockProvider.isAtSurface(Journey.get().proxy().platform(), location)));
-    } else {
-      atSurfaceInfo.stale = true;
-    }
+    // Defer the column scan until a caller actually requests surface status.
+    atSurface.remove(playerUuid);
     return true;
   }
 
@@ -80,65 +68,30 @@ public class LocationManager {
    */
   public boolean getAndTryUpdateIsAtSurface(UUID playerUuid, Cell location) throws ExecutionException, InterruptedException {
     AtSurfaceInfo atSurfaceInfo = atSurface.get(playerUuid);
-    if (atSurfaceInfo == null || atSurfaceInfo.stale) {
+    if (atSurfaceInfo == null || !location.equals(atSurfaceInfo.location)) {
       boolean ret = BlockProvider.isAtSurface(Journey.get().proxy().platform(), location);
-      atSurface.put(playerUuid, new AtSurfaceInfo(ret));
+      atSurface.put(playerUuid, new AtSurfaceInfo(location, ret));
       return ret;
     }
     return atSurfaceInfo.atSurface;
   }
 
   public void handlePlayerMoveEvent(UUID playerUuid, Cell location) {
-    long now = System.currentTimeMillis();
-    if (now < lastVisitTime + VISITATION_TIMEOUT_MS) {
-      // ignore movements if they're too frequent
-      return;
-    }
-    lastVisitTime = now;
-    boolean updatedLocation;
-    try {
-      updatedLocation = tryUpdateLocation(playerUuid, location);
-    } catch (ExecutionException | InterruptedException e) {
-      Journey.logger().error("Internal error trying to update players cached location on move event: " + playerUuid);
-      e.printStackTrace();
-      return;
-    }
-    if (updatedLocation) {
+    // Deduplicate rotations and sub-block movement per player, never across players.
+    if (tryUpdateLocation(playerUuid, location)) {
       Journey.get().navigatorManager().updateLocation(playerUuid, location);
     }
   }
 
-  private static class AtSurfaceInfo {
-    final boolean atSurface;
-    boolean stale;
-
-    AtSurfaceInfo(boolean atSurface) {
-      this.atSurface = atSurface;
-      this.stale = false;
-    }
-  }
+  private record AtSurfaceInfo(Cell location, boolean atSurface) {}
 
   public void initialize() {
-    // task for updating player locations lazily
+    // A missed movement or teleport must reach the navigator even if the player stands still.
     locationUpdateTaskId = Journey.get().proxy().schedulingManager().scheduleRepeat(() -> {
-      for (UUID navigatingPlayers : Journey.get().navigatorManager().navigatingAgents()) {
-        Optional<InternalJourneyPlayer> player = Journey.get().proxy()
-            .platform()
-            .onlinePlayer(navigatingPlayers);
-        if (player.isEmpty()) {
-          continue;
-        }
-        Optional<Cell> location = player.get().location();
-        if (location.isEmpty()) {
-          continue;
-        }
-        try {
-          tryUpdateLocation(navigatingPlayers, location.get());
-        } catch (ExecutionException | InterruptedException e) {
-          Journey.logger().error("Internal error trying to update the cached location of player " + player.get().uuid());
-          e.printStackTrace();
-          // just log and continue
-        }
+      for (UUID player : Journey.get().navigatorManager().navigatingAgents()) {
+        Journey.get().proxy().platform().onlinePlayer(player)
+            .flatMap(JourneyAgent::location)
+            .ifPresent(location -> handlePlayerMoveEvent(player, location));
       }
     }, false, 5);
   }

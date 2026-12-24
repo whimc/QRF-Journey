@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -97,6 +98,10 @@ public class PathTrial implements WorkItem {
   @Getter
   private Path path;
   // Search State
+  protected @Nullable WalkField walkField;
+  private boolean fieldOnly;
+  private Node fieldStep;
+  private HashSet<Cell> fieldCells;
   private boolean firstCycle = true;
   private long nextAllowedRunTime = 0;
   protected int cycles = 0;
@@ -145,6 +150,14 @@ public class PathTrial implements WorkItem {
     this.upcoming = new PriorityQueue<>(Comparator.comparingDouble(node -> costFunction.apply(node.data.location(),  node.score)));
   }
 
+  /** Do not consume the whole search budget trying a walk before considering portal routes. */
+  void requireField() {
+    if (walkField == null) {
+      throw new IllegalStateException("Missing walking field");
+    }
+    fieldOnly = true;
+  }
+
   private void resultFail() {
     this.state = ResultState.STOPPED_FAILED;
     this.length = Double.MAX_VALUE;
@@ -180,6 +193,8 @@ public class PathTrial implements WorkItem {
   @Override
   public void reset() {
     firstCycle = true;
+    fieldStep = null;
+    fieldCells = null;
     upcoming.clear();
     visited.clear();
     state = ResultState.IDLE;
@@ -220,7 +235,8 @@ public class PathTrial implements WorkItem {
     }
 
     // Start actual execution
-    int startingCycleCount = visited.size();  // tracker to make sure we have short work cycles
+    int startingCycleCount = visited.size();
+    int fieldMoves = 0;  // tracker to make sure we have short work cycles
     int animationDelayMs = session.flags.getValueFor(Flags.ANIMATE);
     boolean isAnimating = animationDelayMs > 0 && session.callerType == SearchSession.Caller.PLAYER;
     // caller has to be a PLAYER if animation flag was set, but just check to be sure so we know the caller id
@@ -253,12 +269,13 @@ public class PathTrial implements WorkItem {
         return true;
       }
 
-      if (visited.size() >= startingCycleCount + CELLS_PER_EXECUTION_CYCLE) {
+      if (visited.size() + fieldMoves >= startingCycleCount + CELLS_PER_EXECUTION_CYCLE) {
         // Quit after a certain number of blocks to allow other searches to run
         return false;  // (not done)
       }
 
-      current = upcoming.poll();
+      // Keep the A* frontier intact until the proposed suffix reaches the actual goal.
+      current = fieldStep != null ? fieldStep : upcoming.peek();
       assert current != null;
 
       if (completer.test(chunkCache, current)) {
@@ -277,7 +294,31 @@ public class PathTrial implements WorkItem {
         return true;
       }
 
-      // Need to keep going
+      if (walkField != null && !isAnimating) {
+        Cell next = walkField.next(current.getData().location());
+        if (next != null || fieldStep != null) {
+          fieldStep = next == null ? null : validateFieldMove(current, next);
+          if (fieldStep == null) {
+            // A gap, changed goal, cycle, forbidden jump or obstacle invalidates this shortcut.
+            // Restart at the preserved frontier, without charging the failed walk to A*.
+            if (fieldOnly) {
+              resultFail();
+              return true;
+            }
+            walkField = null;
+            fieldCells = null;
+          } else {
+            fieldMoves++;
+          }
+          continue;
+        }
+      }
+      if (fieldOnly) {
+        resultFail();
+        return true;
+      }
+
+      upcoming.remove();
       for (Mode mode : modes) {
         Collection<Mode.Option> options;
         options = mode.getDestinations(current.getData().location(), chunkCache);
@@ -319,6 +360,32 @@ public class PathTrial implements WorkItem {
       Journey.get().animationManager().resetAnimation(session.callerId, session.uuid);
     }
     return true;
+  }
+
+  private @Nullable Node validateFieldMove(Node current, Cell next) throws ExecutionException, InterruptedException {
+    Cell from = current.getData().location();
+    if (fieldStep == null) {
+      // The first covered cell may be reached via a short, live connector from an arbitrary start.
+      fieldCells = new HashSet<>();
+      for (Node node = current; node != null; node = node.getPrevious()) {
+        fieldCells.add(node.getData().location());
+      }
+    }
+    if (fieldCells.size() >= Math.min(maxCellCount, 8192) || !fieldCells.add(next)) {
+      return null;
+    }
+    ModeType required = next.blockY() > from.blockY() ? ModeType.JUMP : ModeType.WALK;
+    for (Mode mode : modes) {
+      if (mode.type() == required) {
+        for (Mode.Option option : mode.getDestinations(from, chunkCache)) {
+          if (next.equals(option.location())) {
+            double distance = from.distanceTo(next);
+            return new Node(new Step(next, distance, required), current, current.getScore() + distance);
+          }
+        }
+      }
+    }
+    return null;
   }
 
   protected void cacheSuccess() {

@@ -45,7 +45,7 @@ public class DomainSearchGraph extends SearchGraph {
   public ItineraryTrial calculate(boolean mustUseCache) {
     AlternatingList<Tunnel, DestinationPathTrial, Object> graphPath = findMinimumPath(originNode,
         node -> node.destination().domain() == destinationDomain,
-        trial -> !(mustUseCache && trial.isFromCache()));
+        trial -> !mustUseCache || trial.isFromCache());
     if (graphPath == null) {
       return null;
     } else {

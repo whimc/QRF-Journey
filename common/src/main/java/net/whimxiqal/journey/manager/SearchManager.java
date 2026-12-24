@@ -41,6 +41,7 @@ import net.whimxiqal.journey.message.Formatter;
 import net.whimxiqal.journey.message.Messages;
 import net.whimxiqal.journey.navigation.Itinerary;
 import net.whimxiqal.journey.navigation.Navigator;
+import net.whimxiqal.journey.search.DestinationGoalSearchSession;
 import net.whimxiqal.journey.search.SearchSession;
 import net.whimxiqal.journey.search.flag.FlagSet;
 import net.whimxiqal.journey.search.flag.Flags;
@@ -180,7 +181,9 @@ public final class SearchManager {
                               .build()))));
 
               Journey.get().navigatorManager().stopNavigators(session.agent().uuid());
-              Journey.get().navigatorManager().startNavigating(session.agent(), itinerary.steps(), session.flags().getValueFor(Flags.NAVIGATOR));
+              Journey.get().navigatorManager().startNavigating(session.agent(), itinerary.steps(),
+                  session.flags().getValueFor(Flags.NAVIGATOR),
+                  session instanceof DestinationGoalSearchSession goal ? goal.regionGoal() : null);
             } else {
               // itinerary is null, so we have no Navigator to start
               Messages.COMMAND_SEARCH_SUCCESS.sendTo(audience, Formatter.SUCCESS);

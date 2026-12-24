@@ -2,6 +2,7 @@ name: Journey
 version: ${version}
 main: net.whimxiqal.journey.bukkit.JourneyBukkit
 api-version: 1.17
+softdepend: [WorldGuard]
 authors:
   - whimxiqal
 description: A GPS for Minecraft

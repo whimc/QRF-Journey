@@ -8,7 +8,10 @@ import net.whimxiqal.journey.Cell;
 import net.whimxiqal.journey.JourneyAgent;
 import net.whimxiqal.journey.math.Vector;
 import net.whimxiqal.journey.navigation.option.NavigatorOptionValues;
+import net.whimxiqal.journey.search.ModeType;
+import net.whimxiqal.journey.search.RegionGoal;
 import net.whimxiqal.journey.search.SearchStep;
+import org.jetbrains.annotations.Nullable;
 
 public class NavigationSession implements NavigationProgress {
 
@@ -16,19 +19,29 @@ public class NavigationSession implements NavigationProgress {
   /** How many upcoming steps to scan when the player jumps ahead along the path. */
   private static final int NAVIGATION_LOOKAHEAD = 512;
   private final JourneyAgent agent;
+  private final RegionGoal region;
   private final List<? extends SearchStep> steps;
   private final NavigatorOptionValues optionValues;
   private final CompletableFuture<NavigationResult> resultFuture;
   private NavigationStep currentNavigationStep;
   private int currentStepIndex = 0;
+  private int nextTunnel;
+  private boolean inScene;
   private double currentStepProgress = 0;
 
   public NavigationSession(JourneyAgent agent, List<? extends SearchStep> steps, NavigatorOptionValues optionValues) {
+    this(agent, steps, optionValues, null);
+  }
+
+  NavigationSession(JourneyAgent agent, List<? extends SearchStep> steps, NavigatorOptionValues optionValues,
+                    @Nullable RegionGoal region) {
     this.agent = agent;
+    this.region = region;
     if (steps.isEmpty()) {
       throw new IllegalArgumentException("Steps may not be empty");
     }
     this.steps = steps;
+    this.nextTunnel = findTunnel(1);
     this.optionValues = optionValues;
     this.resultFuture = new CompletableFuture<>();
   }
@@ -46,11 +59,62 @@ public class NavigationSession implements NavigationProgress {
     resultFuture.complete(NavigationResult.COMPLETED);
   }
 
+  private int findTunnel(int from) {
+    for (int i = from; i < steps.size(); i++) {
+      if (steps.get(i).mode() == ModeType.TUNNEL
+          || steps.get(i - 1).location().domain() != steps.get(i).location().domain()) {
+        return i;
+      }
+    }
+    return steps.size();
+  }
+
+  private boolean landed(Cell location) {
+    SearchStep step = steps.get(nextTunnel);
+    return step instanceof TunnelStep tunnel ? tunnel.arrived(location)
+        : location.domain() == step.location().domain() && location.distanceToSquared(step.location()) <= 1;
+  }
+
+  private void advanceTo(int index) {
+    currentStepIndex = index;
+    currentStepProgress = 0;
+    currentNavigationStep = null;
+    steps.get(index).prompt();
+  }
+
+  boolean inScene() {
+    return inScene;
+  }
+
   public boolean visit(Cell location) {
-    if (destination().distanceToSquared(location) < DISTANCE_REQUIRED_TO_COMPLETE_SQUARED) {
+    if (nextTunnel < steps.size() && steps.get(nextTunnel) instanceof TunnelStep tunnel
+        && tunnel.inScene(location)) {
+      // The first teleport can remain in the origin world. Do not project a jump down
+      // the shaft onto the approach, repeat the entry prompt or complete a broad goal.
+      inScene = true;
+      return false;
+    }
+    boolean atLanding = nextTunnel < steps.size() && landed(location);
+    if (inScene && !atLanding) {
+      return false;
+    }
+    inScene = false;
+    if (region != null ? region.contains(location)
+        : destination().domain() == location.domain()
+            && destination().distanceToSquared(location) < DISTANCE_REQUIRED_TO_COMPLETE_SQUARED) {
       // We have reached our destination for the given path
       finish();
       return true;
+    }
+
+    // A teleport can fire before the final approach block was ever sampled.
+    if (atLanding) {
+      if (nextTunnel == steps.size() - 1) {
+        return false; // Still outside the final arrival area.
+      }
+      int afterLanding = nextTunnel + 1;
+      nextTunnel = findTunnel(afterLanding);
+      advanceTo(afterLanding);
     }
 
     int originalStepIndex = currentStepIndex;
@@ -60,29 +124,23 @@ public class NavigationSession implements NavigationProgress {
       if (currentNavigationStep == null) {
         SearchStep previousStep = steps.get(Math.max(0, currentStepIndex - 1));
         SearchStep curStep = steps.get(currentStepIndex);
-        if (previousStep.location().domain() != curStep.location().domain()) {
-          // The next step is into a different domain
-          if (location.domain() != curStep.location().domain()) {
-            // We haven't reached the new domain yet, break
-            break;
-          }
-          // we have entered the new domain, continue
-          currentStepIndex++;
-          steps.get(currentStepIndex).prompt();
-          continue;
+        if (currentStepIndex == nextTunnel) {
+          break; // Wait for the actual landing. Never project progress through a teleport.
         }
         currentNavigationStep = new NavigationStep(previousStep.location(), curStep.location());
       }
 
-      // Check progress along current step
-      double currentCompletedStepLength = currentStepProgress * currentNavigationStep.length();
-      Vector locRelative = vector.subtract(currentNavigationStep.startVector());  // location of entity relative to start of step
-      double completedLength = Math.max(currentCompletedStepLength, locRelative.projectionOnto(currentNavigationStep.path()));
-
-      if (completedLength >= currentNavigationStep.length()) {
-        completedLength = currentNavigationStep.length();
+      if (currentNavigationStep.domain() != location.domain()) {
+        break;
       }
-      currentStepProgress = completedLength / currentNavigationStep.length();
+      // Check progress along current step
+      if (currentNavigationStep.length() == 0 || currentNavigationStep.destination().equals(location)) {
+        currentStepProgress = 1;
+      } else {
+        Vector relative = vector.subtract(currentNavigationStep.startVector());
+        double progress = relative.projectionOnto(currentNavigationStep.path()) / currentNavigationStep.length();
+        currentStepProgress = Math.min(1, Math.max(currentStepProgress, progress));
+      }
 
       if (currentStepProgress < 1) {
         // Not done traversing current step
@@ -94,25 +152,17 @@ public class NavigationSession implements NavigationProgress {
         return false;
       }
       // move on to next step
-      currentStepIndex++;
-      currentStepProgress = 0;
-      currentNavigationStep = null;
-      steps.get(currentStepIndex).prompt();
+      advanceTo(currentStepIndex + 1);
     } while (true);
 
     if (originalStepIndex == currentStepIndex && originalStepProgress == currentStepProgress) {
       // we haven't made any progress this step, so let's try the more calculation-intensive
       // block-by-block search to see if the player has walked into a future location
-      for (int i = currentStepIndex; i < Math.min(steps.size(), currentStepIndex + NAVIGATION_LOOKAHEAD); i++) {
-        SearchStep step = steps.get(i);
-        if (!location.equals(step.location())) {
-          continue;
+      for (int i = currentStepIndex + 1; i < Math.min(nextTunnel, currentStepIndex + NAVIGATION_LOOKAHEAD); i++) {
+        if (location.equals(steps.get(i).location())) {
+          advanceTo(Math.min(steps.size() - 1, i + 1));
+          break;
         }
-        currentStepIndex = i;
-        currentStepProgress = 0;
-        currentNavigationStep = null;
-        step.prompt();
-        break;
       }
     }
     return false;

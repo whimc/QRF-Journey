@@ -26,9 +26,11 @@ package net.whimxiqal.journey.bukkit.listener;
 import net.whimxiqal.journey.Journey;
 import net.whimxiqal.journey.bukkit.util.BukkitUtil;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 
 public class PlayerListener implements Listener {
 
@@ -39,9 +41,18 @@ public class PlayerListener implements Listener {
    *
    * @param event the event
    */
-  @EventHandler
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void onPlayerMove(PlayerMoveEvent event) {
-    Journey.get().locationManager().handlePlayerMoveEvent(event.getPlayer().getUniqueId(), BukkitUtil.toCell(event.getTo()));
+    if (event.getTo() != null) {
+      Journey.get().locationManager().handlePlayerMoveEvent(event.getPlayer().getUniqueId(), BukkitUtil.toCell(event.getTo()));
+    }
+  }
+
+  // Bukkit dispatches teleports through a separate handler list. A player can leave
+  // the landing block before the next movement event or the five-tick fallback poll.
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void onPlayerTeleport(PlayerTeleportEvent event) {
+    onPlayerMove(event);
   }
 
   @EventHandler

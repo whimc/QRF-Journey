@@ -23,6 +23,7 @@ import net.whimxiqal.journey.message.Messages;
 import net.whimxiqal.journey.navigation.option.NavigatorOption;
 import net.whimxiqal.journey.navigation.option.NavigatorOptionParser;
 import net.whimxiqal.journey.navigation.option.ParseNavigatorOptionException;
+import net.whimxiqal.journey.search.RegionGoal;
 import net.whimxiqal.journey.search.SearchStep;
 import net.whimxiqal.journey.util.Permission;
 import net.whimxiqal.mantle.common.CommandSource;
@@ -75,12 +76,17 @@ public class NavigationManager {
   }
 
   public CompletableFuture<NavigationResult> startNavigating(JourneyAgent agent, List<? extends SearchStep> path, NavigatorDetails details) throws IllegalArgumentException {
+    return startNavigating(agent, path, details, null);
+  }
+
+  public CompletableFuture<NavigationResult> startNavigating(JourneyAgent agent, List<? extends SearchStep> path,
+                                                            NavigatorDetails details, @Nullable RegionGoal region) {
     NavigatorFactory factory = navigatorFactories.get(details.navigatorType());
     if (factory == null) {
       throw new IllegalArgumentException("Unknown navigator type: " + details.navigatorType());
     }
     NavigatorOptionValuesImpl optionValues = new NavigatorOptionValuesImpl(factory.options(), details.options());
-    NavigationSession session = new NavigationSession(agent, path, optionValues);
+    NavigationSession session = new NavigationSession(agent, path, optionValues, region);
     Navigator navigator = factory.navigator(agent, session, optionValues);
     boolean success = navigator.start();
     if (success) {
@@ -260,6 +266,9 @@ public class NavigationManager {
         navigation.navigator.stop();
         navigationIterator.remove();
       }
+    }
+    if (navigations.isEmpty()) {
+      activeNavigations.remove(playerUuid);
     }
   }
 

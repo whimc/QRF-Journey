@@ -31,6 +31,7 @@ import net.whimxiqal.journey.Journey;
 import net.whimxiqal.journey.Tunnel;
 import net.whimxiqal.journey.data.DataAccessException;
 import net.whimxiqal.journey.navigation.Mode;
+import net.whimxiqal.journey.navigation.Path;
 import net.whimxiqal.journey.search.graph.WeightedGraph;
 import org.jetbrains.annotations.Nullable;
 
@@ -93,23 +94,15 @@ public abstract class SearchGraph extends WeightedGraph<Tunnel, DestinationPathT
     }
     // First, try to access a cached path
     Set<ModeType> modeTypes = modes.stream().map(Mode::type).collect(Collectors.toSet());
-    boolean added = false;
+    Path cached = null;
     try {
-      if (Journey.get().proxy().dataManager()
-          .pathRecordManager()
-          .containsRecord(origin, destination, modeTypes)) {
-        addPathTrial(DestinationPathTrial.cached(session, origin, destination,
-                modes,
-                Journey.get().proxy().dataManager()
-                    .pathRecordManager()
-                    .getPath(origin, destination, modeTypes)),
-            originNode, destinationNode);
-        added = true;
-      }
+      cached = Journey.get().proxy().dataManager().pathRecordManager().getPath(origin, destination, modeTypes);
     } catch (DataAccessException e) {
       e.printStackTrace();
     }
-    if (!added) {
+    if (cached != null) {
+      addPathTrial(DestinationPathTrial.cached(session, origin, destination, modes, cached), originNode, destinationNode);
+    } else {
       addPathTrial(DestinationPathTrial.approximate(session, origin, destination, modes, saveOnComplete), originNode, destinationNode);
     }
   }

@@ -39,8 +39,9 @@ public interface BlockProvider {
   int AT_SURFACE_HEIGHT = 64;
 
   static boolean isAtSurface(BlockProvider blockProvider, Cell cell) throws ExecutionException, InterruptedException {
-    for (int y = cell.blockY() + 1; y <= Math.min(256, cell.blockY() + AT_SURFACE_HEIGHT); y++) {
-      if (!blockProvider.toBlock(new Cell(cell.blockX(), y, cell.blockZ(), cell.domain())).isAir()) {
+    // Providers return air above the world's own build limit.
+    for (int offset = 1; offset <= AT_SURFACE_HEIGHT; offset++) {
+      if (!blockProvider.toBlock(cell.atOffset(0, offset, 0)).isAir()) {
         return false;
       }
     }

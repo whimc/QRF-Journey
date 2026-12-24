@@ -35,6 +35,7 @@ import net.whimxiqal.journey.Journey;
 import net.whimxiqal.journey.JourneyPlayer;
 import net.whimxiqal.journey.Scope;
 import net.whimxiqal.journey.VirtualMap;
+import net.whimxiqal.journey.scope.ServerDestination;
 import net.whimxiqal.journey.util.Permission;
 
 /**
@@ -66,7 +67,9 @@ public class InternalScope {
       }
       Map<String, SearchSession> sessionMap = new HashMap<>(sessions.apply(player).getAll());
       for (Map.Entry<String, ? extends Destination> destination : scope.destinations(player).getAll().entrySet()) {
-        SearchSession session = new DestinationGoalSearchSession(player, playerLocation.get(), destination.getValue().location(), false, true);
+        String id = destination.getValue() instanceof ServerDestination server ? server.waypoint().nameId() : null;
+        SearchSession session = new DestinationGoalSearchSession(player, playerLocation.get(),
+            destination.getValue().location(), false, true, id);
         session.addFlags(Journey.get().searchManager().getFlagPreferences(player.uuid(), false));
         session.setName(destination.getValue().name());
         session.setDescription(destination.getValue().description());

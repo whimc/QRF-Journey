@@ -34,13 +34,22 @@ import net.whimxiqal.journey.search.flag.FlagSet;
 public abstract class JourneyChunk {
 
   public static final int CHUNK_SIDE_LENGTH = 16;
-  public static final int MAX_Y = 256;  // exclusive max Y boundary
-  public static final int MIN_Y = -64;  // inclusive min Y boundary
-
   private final ChunkId id;
+  protected final int minY;
+  private final int maxYExclusive;
 
+  /** For providers with no known height bounds, including unavailable chunks. */
   public JourneyChunk(ChunkId id) {
+    this(id, Integer.MIN_VALUE, Integer.MAX_VALUE);
+  }
+
+  protected JourneyChunk(ChunkId id, int minY, int maxYExclusive) {
+    if (minY >= maxYExclusive) {
+      throw new IllegalArgumentException("Chunk height range must be nonempty");
+    }
     this.id = id;
+    this.minY = minY;
+    this.maxYExclusive = maxYExclusive;
   }
 
   /**
@@ -65,7 +74,7 @@ public abstract class JourneyChunk {
   }
 
   public final JourneyBlock block(int x, int y, int z, FlagSet flagSet) {
-    if (y >= MAX_Y || y < MIN_Y) {
+    if (y >= maxYExclusive || y < minY) {
       return new AirJourneyBlock(toCell(x, y, z));
     }
     return realBlock(x, y, z, flagSet);
