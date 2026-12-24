@@ -2,83 +2,69 @@ name: Continuous Integration
 
 on:
   push:
-    branches:
-      - 'main'
-    tags:
-      - 'v*'
+    branches: [main]
+    tags: ['v*']
   pull_request:
-    branches:
-      - 'main'
-      - 'release/*'
-      - 'feature/*'
+    branches: [main, 'release/*', 'feature/*']
+
+permissions:
+  contents: read
 
 jobs:
-  gradle_validation:
-    name: Gradle Validation
+  wrapper:
+    name: CI / Gradle wrapper
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v3
-      - name: Validate
-        uses: gradle/wrapper-validation-action@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
   checkstyle:
     name: Checkstyle
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v3
-      - name: Run check style
-        uses: nikitasavinov/checkstyle-action@master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fail_on_error: true
-          reporter: 'github-pr-check'
-          tool_name: 'checkstyle'
-          level: error
+          persist-credentials: false
+      - uses: nikitasavinov/checkstyle-action@fa60ab9d9c3f56567138ff05675708956118163b
+        with:
+          reporter: local
+          fail_level: error
           filter_mode: nofilter
           checkstyle_config: checkstyle.xml
           checkstyle_version: 9.0.1
 
   build:
-    name: Build and Upload
+    name: CI / build
+    needs: wrapper
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0  # Get all tags
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v3
+          fetch-depth: 0 # main derives the version from git describe --tags
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          java-version: '17'
-          distribution: 'temurin'
-
-      - name: Set Production Build Environment
-        if: github.ref == 'refs/heads/main' || github.ref_type == 'tag'
-        shell: bash
-        run: echo "JOURNEY_ENV=PROD" >> $GITHUB_ENV
-
-      - name: Setup Gradle
-        uses: gradle/gradle-build-action@v2
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Build with Gradle
-        run: ./gradlew build
-
-      - name: Move Artifacts to Root
-        shell: bash
-        run: cp $(find ./ -wholename '*/build/libs/*.jar') ./
-
-      - name: Upload all artifacts
-        uses: actions/upload-artifact@v3
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Test and package Journey and its integrations
+        env:
+          JOURNEY_ENV: ${{ github.event_name == 'push' && 'PROD' || 'DEV' }}
+        run: bash gradlew --no-daemon build
+      - name: Verify the Bukkit plugin
+        run: |
+          jars=(bukkit/build/libs/Journey-Bukkit-*.jar)
+          test "${#jars[@]}" -eq 1
+          unzip -tq "${jars[0]}"
+          unzip -p "${jars[0]}" plugin.yml | grep -Fx 'name: Journey'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: journey-artifacts
+          if-no-files-found: error
           path: |
-            Journey-Bukkit-*.jar
-            JourneyCitizens-*.jar
-            JourneyEssentials-*.jar
-            JourneyNotQuests-*.jar
-            JourneyBetonQuest-*.jar
+            bukkit/build/libs/Journey-Bukkit-*.jar
+            integrations/*/build/libs/Journey*.jar
