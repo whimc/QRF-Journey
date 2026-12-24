@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 354" width="1080" height="354" role="img" aria-labelledby="title desc">
+  <title id="title">Two players, one greenhouse</title>
+  <desc id="desc">Journey marks a route from each player's starting point with purple dots. The first player crosses a bridge. The second walks around a grove. Both trails lead to the gold flag inside the greenhouse.</desc>
+  <defs>
+    <pattern id="tiles" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path fill="#304258" d="M0 0h24v24H0z"/>
+      <path fill="none" stroke="#3d5265" stroke-width="1.5" d="M24 0H0v24"/>
+    </pattern>
+    <pattern id="glass" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path fill="#b7dce4" d="M0 0h32v32H0z"/>
+      <path fill="#76a6b7" d="M0 0h4v32H0z"/>
+      <path fill="#e0f6fb" d="M7 0h5v32H7z"/>
+    </pattern>
+    <pattern id="plants" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path fill="#183c3f" d="M0 0h32v32H0z"/>
+      <path fill="#308064" d="M5 6h21v20H5z"/>
+      <path fill="#74bc78" d="M5 6h12v7H5zM17 13h9v7h-9z"/>
+      <path fill="#c0de75" d="M12 13h5v6h-5z"/>
+      <path fill="#4d9d59" d="M5 20h12v6H5z"/>
+    </pattern>
+    <pattern id="planks" width="14" height="60" patternUnits="userSpaceOnUse">
+      <path fill="#9a6749" d="M0 0h14v60H0z"/>
+      <path fill="#bc8758" d="M0 0h11v60H0z"/>
+    </pattern>
+    <g id="tree">
+      <path fill="#0e1a2b" d="M-17-17h42v42h-42z"/>
+      <path fill="#21534e" d="M-22-22h44v44h-44z"/>
+      <path fill="#34745f" d="M-22-22h32v10h12V3H10v9h-24V3h-8z"/>
+      <path fill="#56966f" d="M-13-13H5v10h-8V6h-10z"/>
+      <path fill="#82bd84" d="M-13-13h9v9h-9z"/>
+    </g>
+    <g id="grass">
+      <path fill="#3f816b" d="M0 0h17v17H0zM29 15h9v9h-9z"/>
+      <path fill="#75b38e" d="M0 0h9v9H0zM7 12h6v5H7z"/>
+    </g>
+    <g id="player">
+      <circle r="21" fill="#edf7ff" stroke="#0c1931" stroke-width="5"/>
+      <path fill="#542c92" d="M-7-11 11 0-7 11z"/>
+    </g>
+    <path id="routes" d="M540 178H388L340 130H238L202 166V206L154 254H110 M540 178H698L778 258H826L870 214V146L920 96H970"/>
+  </defs>
+
+  <rect width="1080" height="354" rx="18" fill="#101b31"/>
+  <path fill="#16253c" d="M18 18h1044v318H18z"/>
+  <path fill="#20334a" d="M18 18h139v37h-23v48h-29v19H18zM372 336v-39h72v17h55v22zM694 18h58v39h-39v21h-19zM1062 336H911v-49h30v-60h75v-34h46z"/>
+  <use xlink:href="#grass" x="70" y="151"/>
+  <use xlink:href="#grass" x="149" y="66"/>
+  <use xlink:href="#grass" x="354" y="276"/>
+  <use xlink:href="#grass" x="693" y="42"/>
+  <use xlink:href="#grass" x="703" y="286"/>
+  <use xlink:href="#grass" x="953" y="177"/>
+  <use xlink:href="#tree" x="67" y="60"/>
+  <use xlink:href="#tree" x="104" y="86"/>
+  <use xlink:href="#tree" x="772" y="94"/>
+  <use xlink:href="#tree" x="809" y="137"/>
+  <use xlink:href="#tree" x="760" y="147"/>
+  <use xlink:href="#tree" x="1014" y="252"/>
+  <use xlink:href="#tree" x="970" y="283"/>
+
+  <!-- River and footbridge -->
+  <path fill="#214466" d="M210 18h104v32h22v58h-9v85h-22v52h-21v91H185v-56h17v-58h27v-45h19V85h-18V58h-20z"/>
+  <path fill="#26597c" d="M226 18h72v46h21v27h-9v89h-21v51h-21v105h-66v-40h17v-58h26v-45h19V70h-18V44h-20z"/>
+  <path fill="#4985a1" d="M246 32h25v5h-25zM279 78h15v5h-15zM258 205h22v5h-22zM241 265h15v5h-15zM216 301h26v5h-26z"/>
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <use xlink:href="#routes" stroke="#46586b" stroke-width="54"/>
+    <use xlink:href="#routes" stroke="#33465b" stroke-width="46"/>
+  </g>
+  <path fill="url(#planks)" stroke="#664830" stroke-width="5" d="M238 103h98v54h-98z"/>
+  <path fill="#daab78" d="M235 101h104v5H235zM235 154h104v5H235z"/>
+  <path fill="#f3c288" stroke="#664830" stroke-width="3" d="M231 96h15v15h-15zM328 96h15v15h-15zM231 149h15v15h-15zM328 149h15v15h-15z"/>
+
+  <!-- Greenhouse with an entrance on either side -->
+  <path fill="#0e1a2b" d="M390 88h306v62H390zM390 206h306v74H390z"/>
+  <path fill="url(#tiles)" d="M396 88h288v180H396z"/>
+  <path fill="none" stroke="url(#glass)" stroke-width="12" d="M396 150V88h288v62M396 206v62h288v-62"/>
+  <path fill="#5e90a2" d="M390 88h12v62h-12zM390 206h12v62h-12zM678 88h12v62h-12zM678 206h12v62h-12z"/>
+  <path fill="#dfedf3" d="M386 78h20v20h-20zM674 78h20v20h-20zM386 258h20v20h-20zM674 258h20v20h-20z"/>
+  <path fill="#f6a460" d="M386 138h20v12h-20zM386 206h20v12h-20zM674 138h20v12h-20zM674 206h20v12h-20z"/>
+  <g fill="url(#plants)" stroke="#ab7751" stroke-width="5">
+    <rect transform="translate(428 112)" width="64" height="32"/>
+    <rect transform="translate(588 112)" width="64" height="32"/>
+    <rect transform="translate(428 212)" width="224" height="32"/>
+  </g>
+
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <use xlink:href="#routes" stroke="#b059ed" stroke-width="19" opacity=".20"/>
+    <use xlink:href="#routes" stroke="#eda1ff" stroke-width="10" stroke-dasharray="0 20" stroke-dashoffset="13"/>
+  </g>
+  <path d="M444 168l11 10-11 10M636 168l-11 10 11 10" fill="none" stroke="#47365f" stroke-width="13" stroke-linejoin="round"/>
+  <path d="M444 168l11 10-11 10M636 168l-11 10 11 10" fill="none" stroke="#f1c4ff" stroke-width="6" stroke-linejoin="round"/>
+  <use xlink:href="#player" x="100" y="254"/>
+  <use xlink:href="#player" transform="translate(980 96) rotate(180)"/>
+  <path d="M540 178v-60" stroke="#fff3bf" stroke-width="5"/>
+  <path fill="#ffcf62" stroke="#674120" stroke-width="2" d="M541 116h36l-9 12 9 12h-36z"/>
+  <path fill="#24153c" stroke="#e7a1ff" stroke-width="4" d="M540 162l16 16-16 16-16-16z"/>
+  <circle cx="540" cy="178" r="5" fill="#fff"/>
+  <g font-family="system-ui, sans-serif" fill="#f8fafc" font-size="28" font-weight="700" text-anchor="middle">
+    <text x="100" y="314">Player 1</text>
+    <text x="540" y="58">Greenhouse</text>
+    <text x="980" y="57">Player 2</text>
+  </g>
+</svg>
